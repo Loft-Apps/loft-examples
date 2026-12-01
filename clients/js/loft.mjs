@@ -12,7 +12,7 @@
 // packages. Server side only: the person's Loft key never goes to the browser.
 //
 // Settings (environment):
-//     LOFT_URL         https://app.loftapps.com (or the sandbox: http://localhost:9100)
+//     LOFT_URL         the sandbox (http://localhost:9100) unless set; https://app.loftapps.com for real
 //     LOFT_CLIENT_ID   your tool's client ID, from Loft's Developers app
 //     APP_URL          where your tool runs, e.g. http://localhost:3000
 //
@@ -23,7 +23,9 @@
 import { createHash, randomBytes } from "node:crypto";
 
 const env = (name, fallback) => (process.env[name] || fallback).replace(/\/+$/, "");
-export const loftUrl = () => env("LOFT_URL", "https://app.loftapps.com");
+// The sandbox unless told otherwise: a forgotten setting fails loudly on your
+// machine instead of quietly signing people in to the real Loft.
+export const loftUrl = () => env("LOFT_URL", "http://localhost:9100");
 export const clientId = () => process.env.LOFT_CLIENT_ID || "";
 export const appUrl = () => env("APP_URL", "http://localhost:3000");
 export const redirectUri = () => appUrl() + "/loft/callback";

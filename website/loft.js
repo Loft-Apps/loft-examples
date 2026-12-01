@@ -40,14 +40,23 @@
 // await loft.me()                    {login, display_name, email}
 // await loft.wallet()                {balance_tokens, spent_tokens}
 // await loft.projects()              [{code, name}]
-// await loft.models(project, type)   [{model, name, description, params, types}]
-//                                    type: "text_to_image", "text_to_video" ...
-// await loft.generate({project, model, prompt, params})
-//                                    starts a run: {queue_code}
+// await loft.models(project, type)   [{model, name, description, params, types,
+//                                    default, inputs}]  type: "text_to_image",
+//                                    "image_to_image", "text_to_video",
+//                                    "image_to_video". default: the types the
+//                                    project uses it for; inputs: what it needs
+//                                    ("start frame (required)")
+// await loft.generate({project, model, prompt, params,
+//                      start_image_code, end_image_code, input_item_codes})
+//                                    starts a run: {queue_code}. The codes are
+//                                    items made earlier (from wait)
 // await loft.wait(queue_code)        until done: {status, items: [{code, name, kind}]}
 //                                    kind: "image", "video" or "audio": which
 //                                    element to show it in
-// await loft.fileUrl(item_code)      a URL for <img src>, <video src> or <audio src>
+// await loft.fileUrl(item_code)      a URL for <img src>, <video src> or <audio src>,
+//                                    good until the page closes: to keep a
+//                                    result, save its item code and call
+//                                    fileUrl again on the next visit
 //
 // When Loft says no (out of tokens, not allowed, a bad prompt) these throw a
 // LoftError whose message is written for the person: show it as it is.

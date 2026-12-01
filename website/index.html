@@ -22,6 +22,7 @@
 <header>
   <h1>Frame Maker</h1>
   <span id="balance"></span>
+  <a id="buy" href="#" target="_blank" rel="noopener" hidden>Add tokens</a>
   <button id="sign-in">Sign in with Loft</button>
   <button id="sign-out" class="quiet" hidden>Sign out</button>
 </header>
@@ -32,6 +33,7 @@
   <form id="form" hidden>
     <label>Project <select id="project"></select></label>
     <label>Model <select id="model"></select></label>
+    <div id="params"></div>
     <label>Prompt <textarea id="prompt" rows="3" required placeholder="A lighthouse at dusk, wide shot"></textarea></label>
     <p><button id="go">Make a frame</button> <span id="status"></span></p>
     <p id="error" hidden></p>
@@ -42,12 +44,14 @@
 
 <script src="loft.js"></script>
 <script>
-  // Where Loft is. While you build: the sandbox (python3 ../sandbox/loft_sandbox.py).
+  // Where Loft is. While you build: the sandbox (python3 ../sandbox/loft_sandbox.py);
+  // a test can set window.LOFT_URL first to use another port.
   // For real: "https://app.loftapps.com" (and, for a fee, your clientId from Developers).
-  const LOFT_URL = "http://localhost:9100";
+  const LOFT_URL = window.LOFT_URL || "http://localhost:9100";
 
   const loft = Loft.init({ name: "Frame Maker", server: LOFT_URL });
   const $ = (id) => document.getElementById(id);
+  let models = [];
 
   function showError(message) {
     $("error").textContent = message || "";
@@ -64,14 +68,44 @@
     $("sign-out").hidden = !loft.signedIn;
     $("signed-out").hidden = loft.signedIn;
     $("form").hidden = !loft.signedIn;
+    $("buy").hidden = !loft.signedIn;
     if (!loft.signedIn) { $("balance").textContent = ""; return; }
 
+    $("buy").href = loft.buyTokensUrl;
     refreshBalance();
     const projects = await loft.projects();
     $("project").innerHTML = projects.map((p) => `<option value="${p.code}">${p.name}</option>`).join("");
-    const models = await loft.models($("project").value, "text_to_image");
-    $("model").innerHTML = models.map((m) => `<option value="${m.model}">${m.name}</option>`).join("");
+    const last = localStorage.getItem("framemaker:project");          // remember the pick
+    if (projects.some((p) => p.code === last)) $("project").value = last;
+    await showModels();
   }
+
+  async function showModels() {
+    models = await loft.models($("project").value, "text_to_image");
+    $("model").innerHTML = models.map((m) => `<option value="${m.model}">${m.name}</option>`).join("");
+    const preferred = models.find((m) => (m.default || []).includes("text_to_image"));
+    if (preferred) $("model").value = preferred.model;                 // the project's default
+    showParams();
+  }
+
+  // The model's settings that have a fixed list of choices (aspect ratio, resolution ...).
+  function showParams() {
+    const m = models.find((x) => x.model === $("model").value);
+    $("params").innerHTML = "";
+    Object.entries((m && m.params) || {}).forEach(([key, p]) => {
+      if (!p.values) return;
+      const label = document.createElement("label");
+      label.textContent = p.title || key;
+      const select = document.createElement("select");
+      select.dataset.param = key;
+      p.values.forEach((v) => select.add(new Option(String(v), JSON.stringify(v), false, v === p.default)));
+      label.append(select);
+      $("params").append(label);
+    });
+  }
+
+  $("project").onchange = () => { localStorage.setItem("framemaker:project", $("project").value); showModels(); };
+  $("model").onchange = showParams;
 
   $("sign-in").onclick = () => loft.signIn().catch((e) => showError(e.message));
   $("sign-out").onclick = () => loft.signOut();
@@ -83,8 +117,10 @@
     $("go").disabled = true;
     $("status").textContent = "Starting…";
     try {
+      const params = {};
+      $("params").querySelectorAll("select").forEach((s) => { params[s.dataset.param] = JSON.parse(s.value); });
       const run = await loft.generate({
-        project: $("project").value, model: $("model").value, prompt: $("prompt").value,
+        project: $("project").value, model: $("model").value, prompt: $("prompt").value, params,
       });
       refreshBalance();
       const done = await loft.wait(run.queue_code, (s) => { $("status").textContent = s === "running" ? "Making it…" : "Queued"; });

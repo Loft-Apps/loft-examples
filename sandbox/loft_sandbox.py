@@ -140,7 +140,7 @@ def kind_ok(kind, name):
 def month_used(client):
     return sum(h["captured"] if h["status"] == "captured" else h["amount"]
                for h in STATE["holds"].values()
-               if h["client"] == client and h["status"] in ("open", "captured"))
+               if h["client"] == client and h["status"] in ("open", "captured") and not h.get("generation"))
 
 
 def available():
@@ -386,6 +386,10 @@ MODELS = [
      "description": "A pretend video model: returns a short sample clip.",
      "params": {"duration": {"title": "Duration", "values": [5, 10], "default": 5},
                 "aspect_ratio": {"title": "Aspect Ratio", "values": ["16:9", "9:16"], "default": "16:9"}}},
+    {"model": "sandbox-animate", "name": "Sandbox Animate", "types": ["image_to_video"], "tokens": 20,
+     "inputs": "start frame (required)", "starts_from": True,
+     "description": "A pretend image-to-video model: animates a start frame (start_image_code).",
+     "params": {"duration": {"title": "Duration", "values": [5, 10], "default": 5}}},
 ]
 RESULTS = {"image": "lamp-room.jpg", "video": "lamp-room-push-in.mp4"}   # what pretend generations make
 
@@ -409,9 +413,11 @@ def jobs():
 def models(job, kind):
     if job not in {p["code"] for p in PROJECTS}:
         raise Refused(404, "not_found", "Job [%s] not found" % job)
-    out = [dict((k, v) for k, v in m.items() if k != "tokens") for m in MODELS if not kind or kind in m["types"]]
+    out = [dict((k, v) for k, v in m.items() if k not in ("tokens", "starts_from"))
+           for m in MODELS if not kind or kind in m["types"]]
     for m in out:
-        m["default"], m["inputs"] = list(m["types"]), ""
+        m["default"] = list(m["types"])
+        m.setdefault("inputs", "")
     return {"job_code": job, "models": out, "count": len(out)}
 
 
@@ -423,7 +429,16 @@ def generate(key, job, body):
     if not model:
         raise Refused(400, "Bad Request", "Unknown model [%s]: see GET /jobs/%s/models" % (body.get("model"), job))
     prompt = (body.get("prompt") or "").strip()
-    if not prompt:
+    if model.get("starts_from"):
+        start = body.get("start_image_code") or ""
+        if not start:
+            raise Refused(400, "Bad Request", "%s needs a start frame: start_image_code, the code of an image "
+                          "made earlier (an item from /queue)" % model["name"])
+        try:
+            item_file(key, start)
+        except Refused:
+            raise Refused(403, "Forbidden", "Item [%s] isn't one you can use here" % start)
+    elif not prompt:
         raise Refused(400, "Bad Request", "prompt is required")
     tokens = model["tokens"] * (2 if (body.get("params") or {}).get("duration") == 10 else 1)
     fee = -(-tokens * fee_percent(key["client"]) // 100)
@@ -433,12 +448,13 @@ def generate(key, job, body):
     code = "AIQE-" + secrets.token_hex(4).upper()
     hold = "HOLD-" + secrets.token_hex(4).upper()
     STATE["holds"][hold] = {"hold": hold, "client": key["client"], "project": job, "amount": tokens + fee,
-                            "captured": 0, "status": "open", "at": time.strftime("%H:%M:%S"),
+                            "captured": 0, "status": "open", "at": time.strftime("%H:%M:%S"), "generation": True,
                             "description": "%s · %s%s" % (model["name"], prompt[:60],
                                                           " (+%d fee)" % fee if fee else ""), "reference": code}
+    kind = "video" if any(t.endswith("_to_video") for t in model["types"]) else "image"
     STATE["queue"][code] = {"code": code, "client": key["client"], "project": job, "model": model["model"],
-                            "prompt": prompt, "hold": hold, "status": "pending", "items": [],
-                            "ready_at": time.time() + (6 if "video" in model["model"] else 3)}
+                            "prompt": prompt, "hold": hold, "status": "pending", "items": [], "kind": kind,
+                            "ready_at": time.time() + (6 if kind == "video" else 3)}
     return {"asset_code": "ASSET-" + hashlib.sha1(key["client"].encode()).hexdigest()[:6].upper(),
             "queue_code": code, "status": "pending", "model": model["model"]}
 
@@ -456,7 +472,7 @@ def queue_status(key, code):
             hold["status"] = "released"
             log("generate", "%s: generation failed on purpose (%s), tokens returned" % (q["client"], code), ok=False)
         else:
-            result = RESULTS["video" if "video" in q["model"] else "image"]
+            result = RESULTS[q["kind"]]
             item = {"code": "AIT-" + secrets.token_hex(4).upper(), "name": "%s_%s" % (code.lower(), result),
                     "path": os.path.join(SAMPLES, result), "project": q["project"], "version": 1,
                     "asset": q["client"], "library": "Tools", "status": "New"}
@@ -756,8 +772,9 @@ class Handler(BaseHTTPRequestHandler):
             if filename is not None and name == "files":
                 files.append((filename, part.get_payload(decode=True) or b""))
             elif name:
-                fields.setdefault(name, []).append(part.get_content() if part.get_content_maintype() == "text"
-                                                   else (part.get_payload(decode=True) or b"").decode())
+                # As UTF-8 whatever the part says: browsers and HTTP libraries
+                # send form text in UTF-8, often without a charset.
+                fields.setdefault(name, []).append((part.get_payload(decode=True) or b"").decode("utf-8", "replace"))
         return fields, files
 
     def key(self):
@@ -935,7 +952,7 @@ class Handler(BaseHTTPRequestHandler):
                 chosen = urllib.parse.parse_qs(raw.decode()).get("item", [])
             else:               # --auto: the first take of the kind asked for
                 chosen = [t["code"] for t in published() if t["project"] == p["project"]
-                          and kind_ok(p["kind"], t["name"])][:1]
+                          and kind_ok(p["kind"], t["name"])][:2 if p["multiple"] else 1]
             valid = {t["code"] for t in published() if t["project"] == p["project"] and kind_ok(p["kind"], t["name"])}
             p["items"] = [c for c in chosen if c in valid][:None if p["multiple"] else 1]
             p["status"], p["picked_at"] = "picked", time.time()

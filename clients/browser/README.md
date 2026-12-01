@@ -36,10 +36,11 @@ its cost show in Loft like any other generation.
 | `loft.me()` | `{login, display_name, email}` |
 | `loft.wallet()` | `{balance_tokens, spent_tokens}` |
 | `loft.projects()` | `[{code, name}]` |
-| `loft.models(project, type)` | `[{model, name, description, params, types}]` |
-| `loft.generate({project, model, prompt, params})` | `{queue_code}` |
+| `loft.models(project, type)` | `[{model, name, description, params, types, default, inputs}]`: `default` lists the types the project uses it for; `inputs` says what it needs ("start frame (required)") |
+| `loft.generate({project, model, prompt, params, start_image_code?, end_image_code?, input_item_codes?})` | `{queue_code}`. The codes are results made earlier (`items[].code` from `wait`): a start frame to animate, images to edit |
 | `loft.wait(queue_code, onProgress?)` | `{status, items: [{code, name, kind}]}`: `kind` is `image`, `video` or `audio` |
-| `loft.fileUrl(item_code)` | a URL for `<img>` or `<video>` |
+| `loft.fileUrl(item_code)` | a URL for `<img>`, `<video>` or `<audio>`, good until the page closes. To keep a result, save its item `code` and call `fileUrl` again next time |
+| `loft.onChange(fn)` | calls `fn()` when the person signs in or out: here, in another tab, or by signing out of Loft |
 
 When Loft says no (out of tokens, not allowed), calls throw a `LoftError`
 whose message is written for the person: show it as it is.

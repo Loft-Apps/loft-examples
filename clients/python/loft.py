@@ -8,8 +8,8 @@ results go back into the studio's Loft project.
     2. Around each run       pick the input in Loft, reserve tokens, deliver
                              the files, charge what it used
 
-Settings (environment): LOFT_URL (https://app.loftapps.com, or the sandbox at
-http://localhost:9100), LOFT_CLIENT_ID (from Loft's Developers app), APP_URL
+Settings (environment): LOFT_URL (the sandbox at http://localhost:9100 unless
+set; https://app.loftapps.com for real), LOFT_CLIENT_ID (from Loft's Developers app), APP_URL
 (where your tool runs). Needs `requests`.
 
 `session` is any dict you keep on the server for this person; this file reads
@@ -24,7 +24,9 @@ import urllib.parse
 
 import requests
 
-LOFT = os.environ.get("LOFT_URL", "https://app.loftapps.com").rstrip("/")
+# The sandbox unless told otherwise: a forgotten setting fails loudly on your
+# machine instead of quietly signing people in to the real Loft.
+LOFT = os.environ.get("LOFT_URL", "http://localhost:9100").rstrip("/")
 CLIENT_ID = os.environ.get("LOFT_CLIENT_ID", "")     # from Loft's Developers app
 APP_URL = os.environ.get("APP_URL", "http://localhost:9120").rstrip("/")
 REDIRECT_URI = APP_URL + "/loft/callback"
@@ -120,12 +122,12 @@ class Loft:
         """Tokens left this month, and the projects this person may charge."""
         return self.call("GET", "/tokens")
 
-    def pick(self, project, kind, state):
-        """Send the person to Loft to choose files from the project. You never
-        browse their project: you get exactly what they pick, for a day.
-        Returns the address to send their browser to."""
+    def pick(self, project, kind, state, multiple=False):
+        """Send the person to Loft to choose files from the project (several
+        with multiple=True). You never browse their project: you get exactly
+        what they pick, for a day. Returns the address to send their browser to."""
         return self.call("POST", "/tokens/picks", json={
-            "project": project, "kind": kind, "state": state, "multiple": False,
+            "project": project, "kind": kind, "state": state, "multiple": bool(multiple),
             "return_to": PICKED_URI})["url"]
 
     def picked(self, pick):

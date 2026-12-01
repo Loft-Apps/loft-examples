@@ -21,7 +21,12 @@ lines. The app shows it at `/code`.
 
 ## Run it
 
-You need Python 3.10 or newer and a Loft account.
+**No account yet?** Try it against the sandbox, a pretend Loft on your
+machine: `python3 ../sandbox/loft_sandbox.py` in one terminal, then
+`cp .env.example .env`, set `LOFT_CLIENT_ID=denoiser`, and do step 2. Watch
+it on http://localhost:9100.
+
+For the real Loft you need Python 3.10 or newer and a Loft account.
 
 1. **Register the tool.** Sign in to Loft, go to
    `https://app.loftapps.com/user/developer`, click **Register a tool**, and set its return address to

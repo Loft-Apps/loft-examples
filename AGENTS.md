@@ -58,7 +58,11 @@ own tokens. Ask only this, once you've wired it in and it works:
    - A plain page served by the app's own small server: have the server
      serve a `/config.js` (`window.LOFT_URL = "…"` from its environment) and
      load it before your script.
-   - Plain HTML on a static host: a constant at the top of the script.
+   - Plain HTML on a static host: at the top of the script,
+     `const LOFT_URL = window.LOFT_URL || "http://localhost:9100";` (the
+     sandbox by default while it's being built; a test can set
+     `window.LOFT_URL` first to use another port). Change it to
+     `https://app.loftapps.com` when the person puts the site online.
 3. **Sign in.** Replace the app's sign-in/sign-up with one **Sign in with
    Loft** button (`loft.signIn()`) and a **Sign out** (`loft.signOut()`).
    Call `loft.ready()` once on every page load, before reading
@@ -88,6 +92,19 @@ own tokens. Ask only this, once you've wired it in and it works:
    el.src = await loft.fileUrl(item.code);
    ```
 
+   **Starting from an earlier result** (animate a frame, edit an image):
+   pass its item code, the `code` from `wait`. For `image_to_video`:
+   `start_image_code: code` (and `end_image_code` for a last frame); for
+   `image_to_image`: `input_item_codes: [code]`. A model's `inputs` says what
+   it needs ("start frame (required)"). Images people upload from their own
+   computer can't be sent yet; say so to the person if the app needs that.
+
+   **Keeping results.** `fileUrl` gives a link that works only until the page
+   closes. If the app saves results (a gallery, a board, history), save each
+   result's item `code` (and its project) instead of the link, and call
+   `fileUrl(code)` again when it shows them next time. The files stay in the
+   person's Loft project.
+
    Remove the provider's SDK and API key from the app (and from its server
    and `.env`, if it had them only for this). Remove any polling, webhooks or
    storage the app had for results: `wait` and `fileUrl` replace them. If the
@@ -100,7 +117,10 @@ own tokens. Ask only this, once you've wired it in and it works:
    Don't rephrase or retry it.
 
 Follow [`website/index.html`](website/index.html): the whole pattern on one
-page.
+page (sign-in, balance and Add tokens, project remembered, models with their
+default and settings, generate, errors). Websites have no monthly limit of
+their own; only a fee, if the site has one, counts against the limit the
+organization sets for it.
 
 ### A3. Test it against the sandbox, yourself
 
@@ -117,12 +137,17 @@ can script (Playwright, or whatever you have), or open it and click. Check:
 
 - [ ] Sign in → back on the page, signed in, the token balance shown.
 - [ ] Projects and models listed from Loft, not from the app's own list.
-- [ ] Generate → progress, then the image shown; the balance goes down; the
-      run shows on the sandbox page (http://localhost:9100).
+- [ ] Generate → progress, then the image shown; the balance goes down (the
+      tokens are set aside when the run starts and charged when it finishes);
+      the run shows on the sandbox page (http://localhost:9100).
 - [ ] If the app makes video: a video model → a playing clip (the sandbox's
-      **Sandbox Video** returns a short one).
+      **Sandbox Video** returns a short one). If it starts from an earlier
+      result: **Sandbox Animate** (`image_to_video`) with that result's code.
 - [ ] The app's add-tokens link opens `loft.buyTokensUrl` (in the sandbox a
-      pretend top-up page; the balance shows the new total after).
+      pretend top-up page: click **Add 1,000 tokens**; back on the app, the
+      balance shows the new total).
+- [ ] If the app keeps results: reload → they're still there (shown again
+      from their item codes).
 - [ ] A prompt containing "fail" → Loft's message shown, the tokens returned.
 - [ ] `POST http://localhost:9100/settings` with `wallet=1` (form-encoded;
       it changes only what you send) → the next generation shows "Not enough
@@ -175,14 +200,15 @@ adjust:
 > |---|---|
 > | Clean up one frame | 4 tokens a frame |
 > | Upscale an image | 10 tokens an image |
-> | Make a contact sheet | free |
+> | Preview at low resolution | free |
 >
 > Change any of these, or say "go" and I'll use them.
 
 Price by the unit the work grows with (per frame, per megapixel, per minute,
 per image), in whole tokens. Free actions need no Loft calls and no sign-in.
-If every action becomes paid, the app now needs sign-in to be used at all:
-that's expected; say so to the person.
+Suggest a price for the app's main action even if it's the only one: an app
+with nothing paid has nothing to integrate. If every action becomes paid, the
+app now needs sign-in to be used at all: that's expected; say so to the person.
 
 Most prices are known before the run starts (5 frames at 4 tokens = 20): then
 you reserve and charge the same number. Reserve more than you charge only when
@@ -228,12 +254,16 @@ Then, in the app:
    serverless: keep it in the app's DB keyed by the session). If the app has
    no sessions, add the framework's standard ones with a store that survives a
    restart (its database, Redis, or a file store). Not a cookie-only session
-   (Flask's built-in one is a signed cookie: the key would go to the browser);
-   a JSON file per session id, in a git-ignored folder, is enough. An
+   (Flask's built-in one and Starlette/FastAPI's `SessionMiddleware` are
+   signed cookies: the key would go to the browser); a JSON file per session
+   id, in a git-ignored folder, is enough. Save the session after every Loft
+   call, not only after sign-in: a refresh replaces the key in it. An
    in-memory store is fine for trying it out; if you use one, tell the person
    that everyone is signed out when the app restarts.
    Settings (`LOFT_URL`, `LOFT_CLIENT_ID`, `APP_URL`) come from the
-   environment: load `.env` the framework's usual way (python-dotenv, Next.js
+   environment. Set `APP_URL` to the app's own address and port: Loft sends
+   people back to `APP_URL/loft/callback`, and the client's default
+   (`http://localhost:9120`) is only right for the denoiser example. Load `.env` the framework's usual way (python-dotenv, Next.js
    does it itself) before the client reads them, and default them to the
    sandbox, never to the real Loft, while the person develops.
 3. **Show what's left.** After sign-in, call `tokens()`: show `month_left`

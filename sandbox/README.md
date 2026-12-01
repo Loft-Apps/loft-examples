@@ -37,8 +37,9 @@ Point the page at it: `Loft.init({ name, server: "http://localhost:9100" })`
 ([clients/browser](../clients/browser/)). It registers itself, signs in, and
 can list projects and models, generate, wait and fetch the result, with the
 same replies and refusals as Loft. The generations are pretend: **Sandbox
-Image** and **Sandbox Video** finish after a few seconds with a sample still,
-priced like real ones (4 and 20 tokens). A prompt containing "fail" fails, and
+Image** and **Sandbox Video** (and **Sandbox Animate**, image-to-video from a
+`start_image_code`) finish after a few seconds with a sample still or clip,
+priced like real ones (4 tokens an image, 20 a clip). A prompt containing "fail" fails, and
 its tokens come back. **Website fee %** on the page adds a fee to sites that
 pass a `clientId` (any id, e.g. `vendor-test`), shown on the Allow page.
 **Sign everyone out** is what signing out of Loft does to a website.
@@ -51,7 +52,8 @@ pages say 9100.
 the rest. `paused=1` / `paused=0`, `fee_percent=20`.
 
 For scripts and coding agents that can't click, `--auto` approves sign-ins and
-picks without asking (a pick gets the first take of the kind asked for).
+picks without asking (a pick gets the first take of the kind asked for, or
+the first two when the tool asked for several).
 
 ## When it works here
 
