@@ -350,9 +350,9 @@ def deliver(key, code, form, files):
                       % (tool(key), ", ".join(bad[:5])))
     if not files:
         raise Refused(400, "bad_request", "Send one or more files in the multipart field \"files\".")
-    asset = "TOOL-" + hashlib.sha1(("%s/%s" % (h["project"], key["client"])).encode()).hexdigest()[:8].upper()
+    asset = "TOOL-" + hashlib.sha1(("%s/%s" % (h["project"], site_name(key["client"]))).encode()).hexdigest()[:8].upper()
     note = ((form.get("note") or [""])[0]).strip()[:500] or "%s run %s" % (tool(key), h["reference"])
-    folder = os.path.join(DELIVERED, h["project"], re.sub(r"[^A-Za-z0-9._-]+", "_", key["client"]))
+    folder = os.path.join(DELIVERED, h["project"], re.sub(r"[^A-Za-z0-9._-]+", "_", site_name(key["client"])))
     os.makedirs(folder, exist_ok=True)
     items = []
     for name, data in files:
@@ -365,7 +365,7 @@ def deliver(key, code, form, files):
             out.write(data)
         item = "ITEM-" + secrets.token_hex(4).upper()
         items.append({"code": item, "name": name, "version": version, "path": path, "project": h["project"],
-                      "asset": key["client"], "asset_code": asset, "library": "Tools", "status": "Checked in",
+                      "asset": site_name(key["client"]), "asset_code": asset, "library": "Tools", "status": "Checked in",
                       "size": len(data)})
     STATE["deliveries"].insert(0, {"hold": code, "project": h["project"], "client": key["client"],
                                    "asset_code": asset, "note": note, "inputs": list(dict.fromkeys(inputs)),
@@ -416,6 +416,13 @@ def is_website_client(client, asked=False):
     """A website: it registered itself as one, or its sign-in asked for
     scope=website (loft.js does). Never by its id: tools' ids look the same."""
     return asked or bool((STATE["clients"].get(client) or {}).get("website"))
+
+
+def site_name(client):
+    """The name a site or tool registered with, else its id. Loft keeps what it
+    makes or adds in an asset named after it, so a site that registers itself
+    again (another browser) still finds its files."""
+    return (STATE["clients"].get(client) or {}).get("name") or client
 
 
 def fee_percent(client):
@@ -490,9 +497,9 @@ def add_files(key, job, form, files):
     inputs = [c.strip() for v in raw for c in v.split(",") if c.strip()]
     for c in inputs:
         item_file(key, c)
-    folder = os.path.join(DELIVERED, job, re.sub(r"[^A-Za-z0-9._-]+", "_", key["client"]))
+    folder = os.path.join(DELIVERED, job, re.sub(r"[^A-Za-z0-9._-]+", "_", site_name(key["client"])))
     os.makedirs(folder, exist_ok=True)
-    asset = "ASSET-" + hashlib.sha1(key["client"].encode()).hexdigest()[:6].upper()
+    asset = "ASSET-" + hashlib.sha1(site_name(key["client"]).encode()).hexdigest()[:6].upper()
     items = []
     for name, data in files:
         name = os.path.basename(name) or "file"
@@ -500,7 +507,7 @@ def add_files(key, job, form, files):
         with open(path, "wb") as out:
             out.write(data)
         item = {"code": "AIT-" + secrets.token_hex(4).upper(), "name": name, "path": path,
-                "project": job, "asset": key["client"], "asset_code": asset, "library": "Tools",
+                "project": job, "asset": site_name(key["client"]), "asset_code": asset, "library": "Tools",
                 "status": "New", "client": key["client"], "inputs": inputs,
                 "note": ((form.get("note") or [""])[0]).strip()[:500],
                 "created_on": time.strftime("%Y-%m-%d %H:%M:%S")}
@@ -517,13 +524,13 @@ def list_items(key, job, q):
         raise Refused(400, "Bad Request", "kind must be one of: image, video, audio")
     rows = [i for i in own_files(key) if i["project"] == job]
     if q.get("app") in ("1", "true"):
-        rows = [i for i in rows if i["client"] == key["client"]]
+        rows = [i for i in rows if site_name(i["client"]) == site_name(key["client"])]
     if kind:
         rows = [i for i in rows if file_kind(i["name"]) == kind]
     limit = max(1, min(int(q.get("limit") or 50), 200))
     offset = max(0, int(q.get("offset") or 0))
     out = [{"code": i["code"], "name": i["name"], "kind": file_kind(i["name"]), "status": i["status"],
-            "asset_code": i.get("asset_code") or "ASSET-" + hashlib.sha1(i["client"].encode()).hexdigest()[:6].upper(),
+            "asset_code": i.get("asset_code") or "ASSET-" + hashlib.sha1(site_name(i["client"]).encode()).hexdigest()[:6].upper(),
             "created_on": i["created_on"], "created_by": "sandbox-artist",
             "prompt": i.get("prompt"), "model": i.get("model")}
            for i in rows[offset:offset + limit]]
@@ -615,7 +622,7 @@ def generate(key, job, body):
                             "prompt": prompt, "hold": hold, "status": "pending", "items": [], "kind": kind,
                             "inputs": made_from,
                             "ready_at": time.time() + (6 if kind == "video" else 3)}
-    return {"asset_code": "ASSET-" + hashlib.sha1(key["client"].encode()).hexdigest()[:6].upper(),
+    return {"asset_code": "ASSET-" + hashlib.sha1(site_name(key["client"]).encode()).hexdigest()[:6].upper(),
             "queue_code": code, "status": "pending", "model": model["model"]}
 
 
@@ -652,10 +659,10 @@ def queue_status(key, code):
 def item_file(key, code):
     for q in STATE["queue"].values():
         for i in q["items"]:
-            if i["code"] == code and q["client"] == key["client"]:
+            if i["code"] == code and site_name(q["client"]) == site_name(key["client"]):
                 return i
     for i in STATE["uploads"]:
-        if i["code"] == code and i["client"] == key["client"]:
+        if i["code"] == code and site_name(i["client"]) == site_name(key["client"]):
             return i
     raise Refused(404, "not_found", "Item [%s] not found" % code)
 
