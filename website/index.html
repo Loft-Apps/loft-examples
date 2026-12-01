@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frame Maker</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #f6f6f4; color: #151515; }
+  header, main { max-width: 760px; margin: 0 auto; padding: 20px; }
+  header { display: flex; align-items: center; gap: 16px; }
+  header h1 { font-size: 20px; margin: 0 auto 0 0; }
+  button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid #151515; background: #151515; color: #fff; cursor: pointer; }
+  button.quiet { background: none; color: #151515; }
+  select, textarea { font: inherit; padding: 8px; border: 1px solid #ccc; border-radius: 8px; width: 100%; box-sizing: border-box; }
+  label { display: block; margin: 12px 0 4px; font-size: 14px; color: #555; }
+  #error { color: #b3261e; }
+  #results img { width: 100%; border-radius: 10px; margin-top: 16px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Frame Maker</h1>
+  <span id="balance"></span>
+  <button id="sign-in">Sign in with Loft</button>
+  <button id="sign-out" class="quiet" hidden>Sign out</button>
+</header>
+
+<main>
+  <p id="signed-out">Sign in with your Loft account to make frames with your Loft tokens.</p>
+
+  <form id="form" hidden>
+    <label>Project <select id="project"></select></label>
+    <label>Model <select id="model"></select></label>
+    <label>Prompt <textarea id="prompt" rows="3" required placeholder="A lighthouse at dusk, wide shot"></textarea></label>
+    <p><button id="go">Make a frame</button> <span id="status"></span></p>
+    <p id="error" hidden></p>
+  </form>
+
+  <div id="results"></div>
+</main>
+
+<script src="loft.js"></script>
+<script>
+  // Where Loft is. While you build: the sandbox (python3 ../sandbox/loft_sandbox.py).
+  // For real: "https://app.loftapps.com" (and, for a fee, your clientId from Developers).
+  const LOFT_URL = "http://localhost:9100";
+
+  const loft = Loft.init({ name: "Frame Maker", server: LOFT_URL });
+  const $ = (id) => document.getElementById(id);
+
+  function showError(message) {
+    $("error").textContent = message || "";
+    $("error").hidden = !message;
+  }
+
+  async function refreshBalance() {
+    const w = await loft.wallet().catch(() => null);
+    $("balance").textContent = w && w.balance_tokens != null ? w.balance_tokens + " tokens" : "";
+  }
+
+  async function show() {
+    $("sign-in").hidden = loft.signedIn;
+    $("sign-out").hidden = !loft.signedIn;
+    $("signed-out").hidden = loft.signedIn;
+    $("form").hidden = !loft.signedIn;
+    if (!loft.signedIn) { $("balance").textContent = ""; return; }
+
+    refreshBalance();
+    const projects = await loft.projects();
+    $("project").innerHTML = projects.map((p) => `<option value="${p.code}">${p.name}</option>`).join("");
+    const models = await loft.models($("project").value, "text_to_image");
+    $("model").innerHTML = models.map((m) => `<option value="${m.model}">${m.name}</option>`).join("");
+  }
+
+  $("sign-in").onclick = () => loft.signIn().catch((e) => showError(e.message));
+  $("sign-out").onclick = () => loft.signOut();
+  loft.onChange(show);                     // signed in or out here, in another tab, or in Loft
+
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    showError("");
+    $("go").disabled = true;
+    $("status").textContent = "Starting…";
+    try {
+      const run = await loft.generate({
+        project: $("project").value, model: $("model").value, prompt: $("prompt").value,
+      });
+      refreshBalance();
+      const done = await loft.wait(run.queue_code, (s) => { $("status").textContent = s === "running" ? "Making it…" : "Queued"; });
+      const img = document.createElement("img");
+      img.src = await loft.fileUrl(done.items[0].code);
+      img.alt = $("prompt").value;
+      $("results").prepend(img);
+    } catch (err) {
+      showError(err.message);                // Loft's message is written for the person: show it as it is
+      refreshBalance();
+    } finally {
+      $("go").disabled = false;
+      $("status").textContent = "";
+    }
+  };
+
+  loft.ready().then(show, (e) => { showError(e.message); show(); });
+</script>
+</body>
+</html>

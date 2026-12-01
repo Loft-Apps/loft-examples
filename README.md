@@ -1,24 +1,51 @@
-# Loft examples: tools that take Loft tokens
+# Loft examples: apps that run on Loft
 
-Working apps that use **Pay with Loft**. Studios sign in to your tool with
-their Loft account, pay for each run with their studio's Loft tokens, and get
-the results straight into their Loft project. You don't build accounts,
-billing, invoices or storage.
+Working apps that use Loft as their backend. People sign in with their Loft
+account, pay with their Loft tokens, and get the results straight into their
+Loft project. You don't build accounts, billing, invoices or storage. Two
+kinds:
+
+- **A website where people generate** (images, video): the page calls Loft's
+  models with the person's own tokens. No server needed. See
+  [website](website/) and [clients/browser](clients/browser/).
+- **A tool that does its own work** (Pay with Loft): studios pay for each run
+  of your code in Loft tokens.
+
+## Try it in two minutes, no account
+
+```sh
+git clone https://github.com/Loft-Apps/loft-examples && cd loft-examples
+python3 sandbox/loft_sandbox.py          # a pretend Loft at http://localhost:9100
+```
+
+In a second terminal, run any example below (they point at the sandbox until
+you say otherwise), sign in, and watch each reservation, charge and delivered
+file show up on the sandbox page. See [sandbox/](sandbox/).
 
 **Using an AI coding assistant?** Tell it:
 
-> Look at github.com/Loft-Apps/loft-examples and add Pay with Loft to my app.
+> Look at github.com/Loft-Apps/loft-examples and integrate my app into Loft.
 
-It reads [AGENTS.md](AGENTS.md), asks you what each thing your app does should
-cost, and wires in the rest. You do one step yourself: register the tool in
-Loft and paste its client ID.
+It reads [AGENTS.md](AGENTS.md), works out which kind of app yours is, wires
+it in and tests it against the sandbox. A website needs nothing more from
+you; a tool needs one step at the end: register it in Loft and paste its
+client ID.
 
-| Example | Language | What it shows |
+| Example | Stack | What it shows |
 |---|---|---|
-| [denoiser](denoiser/) | Python (Flask) | Sign in with Loft, pick a frame from Loft, reserve → run → deliver → charge, refusals, the monthly limit |
+| [website](website/) | One HTML page, no server | A website where people generate with their Loft tokens |
+| [hello](hello/) | Python, Flask, one file | The smallest tool: sign in, one paid button, the result in the project |
+| [gradio-upscale](gradio-upscale/) | Python, Gradio (a Hugging Face Space) | Charging for a Gradio demo; pick an image from Loft; lineage |
+| [nextjs-titlecards](nextjs-titlecards/) | TypeScript, Next.js App Router | Server actions, several files in one run, pick a background from Loft |
+| [denoiser](denoiser/) | Python, Flask | Everything: pick, reserve more than you charge, refusals, the monthly limit |
+| [filmlook](filmlook/) | Python, Flask | An app with **no** Loft yet: the starting point for adding it with a coding agent |
 
-Each example's Loft integration is one small file (`loft.py` in Denoiser).
-Copy it into your own tool.
+The Loft part is one file you copy: [clients/python/loft.py](clients/python/loft.py)
+or [clients/js/loft.mjs](clients/js/loft.mjs). A whole paid action is one call:
+
+```python
+done = Loft(session).run(project, tokens, "Upscale 2x", work)   # reserve, work, deliver, charge
+```
 
 ## How it works
 
@@ -161,6 +188,33 @@ person using your tool. Show the message as it is.
 | 429 | `too_fast` | Your tool is reserving faster than Loft allows; try again later |
 | 400 | `more_than_reserved` / `bad_request` | Fix the request |
 | 503 | `unavailable` | Try again shortly |
+
+## The website API
+
+What [clients/browser/loft.js](clients/browser/loft.js) calls, with the key
+from Sign in with Loft (a site registers itself: `POST /oauth/register` with
+`scope: "website"` and its name). All under the `api_base` the sign-in
+returns, all callable from a web page.
+
+| Call | Returns |
+|---|---|
+| `GET /context` | who signed in: `{user: {login, display_name, email}}` |
+| `GET /wallet` | `{balance_tokens, spent_tokens}` |
+| `GET /jobs` | the projects they can use: `{jobs: [{code, name}]}` |
+| `GET /jobs/<job>/models?type=text_to_image` | `{models: [{model, name, description, types, params, default}]}`; `default` lists the types the project uses that model for |
+| `POST /jobs/<job>/generate` `{model, prompt, params}` | starts a run: `{queue_code}`; lands in the project's Tools library, under the site's name |
+| `GET /queue/<queue_code>` | `{status: pending \| running \| complete \| error, error, items: [{code, name}]}` |
+| `GET /items/<code>/file` | the file |
+
+Refusals carry `message`, written for the person: show it as it is.
+
+| Status | When |
+|---|---|
+| 400 | not enough tokens ("Not enough tokens (this needs 12, you have 3). Add tokens to continue."), an unknown model, no prompt |
+| 401 | the key lapsed (refresh it), or the person signed out of Loft ("You signed out of Loft, so this website was signed out too. Sign in again.") and the refresh fails too: show them signed out |
+| 403 | a project they can't use, or a site with a fee their organization hasn't allowed |
+
+A run that fails or costs nothing is charged nothing; its tokens come back.
 
 ## License
 

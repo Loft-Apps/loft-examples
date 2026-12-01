@@ -44,8 +44,10 @@
 //                                    type: "text_to_image", "text_to_video" ...
 // await loft.generate({project, model, prompt, params})
 //                                    starts a run: {queue_code}
-// await loft.wait(queue_code)        until done: {status, items: [{code, name}]}
-// await loft.fileUrl(item_code)      a URL for <img src> or <video src>
+// await loft.wait(queue_code)        until done: {status, items: [{code, name, kind}]}
+//                                    kind: "image", "video" or "audio": which
+//                                    element to show it in
+// await loft.fileUrl(item_code)      a URL for <img src>, <video src> or <audio src>
 //
 // When Loft says no (out of tokens, not allowed, a bad prompt) these throw a
 // LoftError whose message is written for the person: show it as it is.
@@ -122,6 +124,13 @@
       out[4 * i] = H[i] >>> 24; out[4 * i + 1] = H[i] >>> 16; out[4 * i + 2] = H[i] >>> 8; out[4 * i + 3] = H[i];
     }
     return out;
+  }
+
+  function kindOf(name) {
+    var ext = String(name || "").split(".").pop().toLowerCase();
+    if (/^(mp4|mov|webm|m4v|mkv)$/.test(ext)) return "video";
+    if (/^(wav|mp3|m4a|aac|ogg|flac)$/.test(ext)) return "audio";
+    return "image";
   }
 
   function hereWithoutQuery() {
@@ -207,7 +216,7 @@
       }));
       location.href = self.server + "/oauth/authorize?" + new URLSearchParams({
         response_type: "code", client_id: r[0], redirect_uri: redirect,
-        code_challenge: r[1], code_challenge_method: "S256", state: state,
+        code_challenge: r[1], code_challenge_method: "S256", state: state, scope: "website",
       });
     });
   };
@@ -344,7 +353,10 @@
     return new Promise(function (resolve, reject) {
       (function poll() {
         self._call("GET", "/queue/" + encodeURIComponent(queueCode)).then(function (q) {
-          if (q.status === "complete") return resolve(q);
+          if (q.status === "complete") {
+            (q.items || []).forEach(function (i) { i.kind = kindOf(i.name); });
+            return resolve(q);
+          }
           if (q.status === "error") return reject(LoftError(q.error || "The run failed. Its tokens were returned."));
           if (onProgress) onProgress(q.status);
           setTimeout(poll, delay);

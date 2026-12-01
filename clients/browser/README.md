@@ -38,7 +38,7 @@ its cost show in Loft like any other generation.
 | `loft.projects()` | `[{code, name}]` |
 | `loft.models(project, type)` | `[{model, name, description, params, types}]` |
 | `loft.generate({project, model, prompt, params})` | `{queue_code}` |
-| `loft.wait(queue_code, onProgress?)` | `{status, items: [{code, name}]}` |
+| `loft.wait(queue_code, onProgress?)` | `{status, items: [{code, name, kind}]}`: `kind` is `image`, `video` or `audio` |
 | `loft.fileUrl(item_code)` | a URL for `<img>` or `<video>` |
 
 When Loft says no (out of tokens, not allowed), calls throw a `LoftError`

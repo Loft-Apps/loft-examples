@@ -1,17 +1,167 @@
 # Adding Loft to an app: instructions for coding agents
 
-You are here because someone asked you to "add Loft", "add Pay with Loft" or
-"look at loft-examples and add the good stuff" to their app. Follow this page.
-The person doesn't want to hear about OAuth, holds or endpoints. They want their
-tool to take Loft tokens and put its results in their studio's Loft project.
+You are here because someone asked you to "integrate my app into Loft", "add
+Loft", "add Pay with Loft" or "look at loft-examples and add the good stuff".
+Follow this page. The person doesn't want to hear about OAuth, holds or
+endpoints. They want their app to run on Loft: people sign in with Loft, pay
+with Loft tokens, and what they make lands in their Loft project.
 
-What they get, without building any of it: sign-in for every studio and artist,
-per-run payment in Loft tokens, limits and budgets the studio controls, results
-stored and versioned in the studio's project, and a dashboard of who uses the
-tool and what they're owed. **Do not build** accounts, passwords, billing,
-invoices, usage tracking or file storage. Loft is all of those.
+**Do not build** accounts, passwords, billing, credits, invoices, usage
+tracking, job queues or file storage. Loft is all of those.
 
-## 1. Ask the person one thing: what costs what
+## 0. Which kind of app is it?
+
+Read the app first, then pick one path. Don't ask the person; decide.
+
+- **A. A website where people generate.** Its main work is sending prompts
+  (and maybe images) to AI models: image, video, speech. It calls fal,
+  Replicate, OpenAI, Stability, Runway or the like, or it is a mock-up that
+  would. It may have its own sign-up, credits or API keys for those models.
+  On Loft, people sign in with their Loft account and generate with **Loft's
+  models and their own Loft tokens**; the app keeps only its pages. → **Path A**
+  (below).
+- **B. A tool that does its own work.** It runs its own code or its own model
+  on its own machine (denoise, upscale, convert, a model you host) and wants
+  to be paid for each run. On Loft, studios pay each run in Loft tokens and
+  its results go into their project. → **Path B** (section 1 onwards).
+
+An app that does both (its own work, and calls to outside models) is Path B
+for its own work and Path A for the model calls.
+
+---
+
+## Path A: a website where people generate
+
+The page talks to Loft directly, from the browser. No server is needed for
+any of it; if the app has one, it no longer needs model API keys.
+
+### A1. Ask nothing, unless they want a fee
+
+Don't ask about prices: people pay Loft's price for each model, from their
+own tokens. Ask only this, once you've wired it in and it works:
+
+> Do you want to earn from your site? Loft can add your fee to every
+> generation (for example 20%: an image that costs 10 tokens costs 12), shown
+> to people before they agree. If not, nothing else to do.
+
+### A2. Wire it in
+
+1. Copy [`clients/browser/loft.js`](clients/browser/loft.js) into the app as it
+   is, next to its pages (in a framework, its `public/` or `static/` folder),
+   and load it with a plain `<script src>`. In a React, Vue or Svelte app,
+   call it from components through `window.Loft`; it has no packages.
+2. One client for the whole site, made once:
+   `Loft.init({ name: "<the app's name>", server: LOFT_URL })`. Put
+   `LOFT_URL` in one place: the sandbox while you build
+   (`http://localhost:9100`), `https://app.loftapps.com` for real.
+   - A framework with public env vars (`NEXT_PUBLIC_`, `VITE_`): use one.
+   - A plain page served by the app's own small server: have the server
+     serve a `/config.js` (`window.LOFT_URL = "…"` from its environment) and
+     load it before your script.
+   - Plain HTML on a static host: a constant at the top of the script.
+3. **Sign in.** Replace the app's sign-in/sign-up with one **Sign in with
+   Loft** button (`loft.signIn()`) and a **Sign out** (`loft.signOut()`).
+   Call `loft.ready()` once on every page load, before reading
+   `loft.signedIn`, and redraw on `loft.onChange(fn)`: Loft signs the site
+   out when the person signs out of Loft. Keep the app's own accounts only if
+   they hold something Loft doesn't (and say so to the person).
+4. **Credits.** Replace any credit balance with `loft.wallet()`'s
+   `balance_tokens` ("tokens"), and any buy-credits button with a link to
+   `loft.buyTokensUrl`. Delete the app's own payment code for credits.
+5. **Projects.** After sign-in, `loft.projects()`; let the person pick one
+   and remember it (localStorage). Every generation goes into that project.
+6. **Models.** Replace the app's model list with
+   `loft.models(project, type)` (`type`: `text_to_image`, `image_to_image`,
+   `text_to_video`, `image_to_video`). Never hard-code Loft model ids: pick
+   from the list, by its `default` flag or by name. Show `params` that have
+   `values` (aspect ratio, resolution, duration) as choices; leave the rest
+   at their defaults. Each model's `default` is a list of the types the
+   project uses it for when nothing is chosen (`["text_to_image"]`): preselect
+   the model whose `default` includes the type you asked for.
+7. **Generate.** Replace each call to a model provider with:
+
+   ```js
+   const run = await loft.generate({ project, model, prompt, params });
+   const done = await loft.wait(run.queue_code, (status) => showProgress(status));
+   const item = done.items[0];                 // item.kind: "image", "video" or "audio"
+   const el = document.createElement(item.kind === "video" ? "video" : item.kind === "audio" ? "audio" : "img");
+   el.src = await loft.fileUrl(item.code);
+   ```
+
+   Remove the provider's SDK and API key from the app (and from its server
+   and `.env`, if it had them only for this). Remove any polling, webhooks or
+   storage the app had for results: `wait` and `fileUrl` replace them. If the
+   app has a server whose only Loft-related job was proxying the model,
+   delete that route and keep the server for serving the pages.
+8. **When Loft says no**, every call throws a `LoftError` whose `message` is
+   written for the person ("Not enough tokens (this needs 12, you have 3).
+   Add tokens to continue."). Show it where the result would have been, as it
+   is, in a place that is visible signed in or out (a sign-in can fail too).
+   Don't rephrase or retry it.
+
+Follow [`website/index.html`](website/index.html): the whole pattern on one
+page.
+
+### A3. Test it against the sandbox, yourself
+
+```sh
+python3 <path to loft-examples>/sandbox/loft_sandbox.py --auto    # http://localhost:9100
+```
+
+(Port 9100 taken? `--port 9200`, and use that address wherever this page says
+9100.) Serve the app (its dev server, or `python3 -m http.server` for plain HTML)
+on `http://localhost:<port>` with `LOFT_URL=http://localhost:9100`. `--auto`
+approves sign-ins without a click. Its generations are pretend: a sample
+still after a few seconds, priced like real ones. Drive it with a browser you
+can script (Playwright, or whatever you have), or open it and click. Check:
+
+- [ ] Sign in → back on the page, signed in, the token balance shown.
+- [ ] Projects and models listed from Loft, not from the app's own list.
+- [ ] Generate → progress, then the image shown; the balance goes down; the
+      run shows on the sandbox page (http://localhost:9100).
+- [ ] If the app makes video: a video model → a playing clip (the sandbox's
+      **Sandbox Video** returns a short one).
+- [ ] The app's add-tokens link opens `loft.buyTokensUrl` (in the sandbox a
+      pretend top-up page; the balance shows the new total after).
+- [ ] A prompt containing "fail" → Loft's message shown, the tokens returned.
+- [ ] `POST http://localhost:9100/settings` with `wallet=1` (form-encoded;
+      it changes only what you send) → the next generation shows "Not enough
+      tokens…". Put it back with `wallet=5000`.
+- [ ] `POST http://localhost:9100/sign-out-all` (as signing out of Loft does)
+      → on the next page load or call, the app shows itself signed out.
+- [ ] Sign out in the app → signed out; Sign in works again.
+- [ ] No model provider key left anywhere in the app or its `.env`.
+
+If you can't run anything, say so and give the person these checks instead.
+
+### A4. What only the person can do
+
+Nothing, to start: on real Loft the site registers itself the first time
+someone signs in. Tell them:
+
+> It works against the Loft sandbox. To make it real, set
+> `LOFT_URL=https://app.loftapps.com` and put the site online at an https
+> address (or run it on http://localhost). People sign in with their Loft
+> account; if they don't have one, they can make one on the way, and come
+> straight back.
+
+If they want a fee (A1):
+
+> Go to https://app.loftapps.com/user/developer, click **Register a tool**,
+> choose **A website where people generate**, set your fee, and add your
+> page's address (the one that calls `loft.signIn()`) as a return address.
+> Then give me the id it shows (`vendor-…`).
+
+Then pass it: `Loft.init({ name, server, clientId: "vendor-…", redirect:
+"<that address>" })`. In the sandbox, test a fee by setting **Website fee %**
+on its page and using any `clientId` such as `vendor-test`: the Allow page
+shows the fee, and `loft.feePercent` is what the person allowed.
+
+---
+
+## Path B: a tool that does its own work
+
+### B1. Ask the person one thing: what costs what
 
 Read their app first. List every action a person can run in it that does real
 work (a render, a conversion, a generation, a batch job), then ask, in plain
@@ -31,6 +181,8 @@ adjust:
 
 Price by the unit the work grows with (per frame, per megapixel, per minute,
 per image), in whole tokens. Free actions need no Loft calls and no sign-in.
+If every action becomes paid, the app now needs sign-in to be used at all:
+that's expected; say so to the person.
 
 Most prices are known before the run starts (5 frames at 4 tokens = 20): then
 you reserve and charge the same number. Reserve more than you charge only when
@@ -39,18 +191,27 @@ are already clean): reserve the most it could cost, charge what it used.
 
 Don't ask anything else. Decide the rest yourself from the app.
 
-## 2. Wire it in
+### B2. Wire it in
 
-Copy [`denoiser/loft.py`](denoiser/loft.py) into the app. If the app isn't
-Python, port it: it is about 150 lines and the port is mechanical. Keep the
-same functions and behaviour: `sign_in_url`, `finish_sign_in`, and a client
-with `tokens`, `pick(project, kind, state)`, `picked(pick)`, `download(code)`,
-`reserve(project, tokens, run_id, description)`,
-`deliver(hold, paths, note, inputs)`, `charge(hold, tokens, description)` and
-`release(hold, description)`, refresh-and-retry-once on a 401, any reply that
-isn't JSON treated as "unavailable", and a `release` that never throws. In a
-port, build a multipart body afresh for the retry; a sent one can't be reused.
+Copy the client for the app's language, as it is:
+
+- Python: [`clients/python/loft.py`](clients/python/loft.py) (needs `requests`)
+- JavaScript / TypeScript (Next.js, Express, Remix, SvelteKit ...):
+  [`clients/js/loft.mjs`](clients/js/loft.mjs) (Node 18+, no packages)
+
+Any other language: port `clients/python/loft.py`; it is under 200 lines and
+the port is mechanical. Keep the same functions and behaviour: sign-in
+(`sign_in_url`, `finish_sign_in`), a client with `tokens`, `pick`, `picked`,
+`download`, `reserve`, `deliver`, `charge`, `release`, `result_url` and
+`run`, refresh-and-retry-once on a 401, any reply that isn't JSON treated as
+"unavailable", and a `release` that never throws. In a port, build a
+multipart body afresh for the retry; a sent one can't be reused.
 Read [`README.md`](README.md) only if you need an endpoint's exact shape.
+
+Pick the closest example and follow its shape: [`hello/`](hello/) (Flask,
+smallest), [`gradio-upscale/`](gradio-upscale/) (Gradio / Hugging Face
+Spaces), [`nextjs-titlecards/`](nextjs-titlecards/) (Next.js App Router,
+server actions), [`denoiser/`](denoiser/) (everything).
 
 Then, in the app:
 
@@ -58,19 +219,27 @@ Then, in the app:
    route at `<app url>/loft/callback` (calls `finish_sign_in`), and sign-out.
    Signing in replaces any login the app had. Use Loft's answer for the
    studio's name (`organization.name`).
-2. **Keep the Loft key on the server.** Store what `finish_sign_in` returns
+2. **Keep the Loft key on the server.** A tool's key can charge the studio's
+   tokens for any run, so it never goes to the browser (Path A's website key
+   can only generate, which is why it may). Store what `finish_sign_in` returns
    (access token, refresh token, `api_base`) in the server-side session or the
    app's database, never in browser storage or a client-side bundle. All Loft
    calls are made from server code (Next.js: route handlers or server actions;
    serverless: keep it in the app's DB keyed by the session). If the app has
    no sessions, add the framework's standard ones with a store that survives a
-   restart (its database, Redis, or a file store). An in-memory store is fine
-   for trying it out; if you use one, tell the person that everyone is signed
-   out when the app restarts.
+   restart (its database, Redis, or a file store). Not a cookie-only session
+   (Flask's built-in one is a signed cookie: the key would go to the browser);
+   a JSON file per session id, in a git-ignored folder, is enough. An
+   in-memory store is fine for trying it out; if you use one, tell the person
+   that everyone is signed out when the app restarts.
+   Settings (`LOFT_URL`, `LOFT_CLIENT_ID`, `APP_URL`) come from the
+   environment: load `.env` the framework's usual way (python-dotenv, Next.js
+   does it itself) before the client reads them, and default them to the
+   sandbox, never to the real Loft, while the person develops.
 3. **Show what's left.** After sign-in, call `tokens()`: show `month_left`
    and let the person pick one of `projects` (that's where results go and what
    gets charged). Remember the pick.
-4. **Wrap every paid action**, exactly in this order:
+4. **Wrap every paid action** in the client's `run`, which does exactly this:
 
    ```
    hold = reserve(project, most_it_could_cost, run_id)   # Loft says yes or no BEFORE any work
@@ -82,15 +251,25 @@ Then, in the app:
        release(hold)                                      # a failed run costs nothing
    ```
 
-   - `run_id`: a new unique id per run (e.g. `run-<random hex>`). Retrying with
-     the same id is safe; it never reserves twice.
+   ```python
+   done = Loft(session).run(project, tokens, "Upscale 2x", lambda: {
+       "files": [out_path], "note": "Upscaled 2x", "inputs": [picked_code]})
+   ```
+
+   ```js
+   const done = await new Loft(session).run({ project, tokens, description: "Upscale 2x",
+     work: async () => ({ files: [{ name: "out.png", data: buffer }], inputs: [pickedCode] }) });
+   ```
+
+   - `work()` returns the result files (paths, or name + bytes), an optional
+     `note`, the picked `inputs`, and `tokens` if the run cost less than
+     reserved (otherwise it is charged what was reserved).
    - Reserve the most the run could cost (the full batch); charge what it used.
-   - Deliver before charge, so a run that failed to save its result isn't paid.
    - Description: a few words for the action ("Upscale 2x"). The studio sees it
      on its bill.
-   - After it's done, link the person to their result:
-     `api_base` without `/api/v1`, then `/<project>/asset/<asset_code>`
-     (`asset_code` is in `deliver`'s reply).
+   - `run` returns `link`: the result in Loft. Link the person there.
+   - Write the steps out by hand only if the work can't happen inside one
+     call (a job queue, a webhook later): same order, same release on failure.
 5. **When Loft says no, show its message as it is.** `reserve` (and the others)
    raise with a message written for the person ("This would take you over
    Northlight's monthly limit for your tool"). Show it where the result would
@@ -108,45 +287,70 @@ Then, in the app:
    project: it gets exactly what was picked, for a day. Keep the app's own
    upload too.
 
-## 3. The one step only the person can do
+### B3. Test it against the sandbox, yourself
+
+Before you ask the person for anything, prove it works. The repo has a
+pretend Loft that speaks the same API, standard library only:
+
+```sh
+python3 <path to loft-examples>/sandbox/loft_sandbox.py --auto    # http://localhost:9100
+```
+
+Run the app with `LOFT_URL=http://localhost:9100` and any `LOFT_CLIENT_ID`
+(e.g. the app's name). `--auto` approves sign-ins and picks without a click,
+so you can drive it with an HTTP client that follows redirects: open the
+app's sign-in route, follow it through the sandbox back to the callback, and
+keep the app's cookie. Then check, on the sandbox page (http://localhost:9100)
+or in your requests:
+
+- [ ] Sign in → back in the app, signed in, tokens left shown.
+- [ ] A paid action → its run shows as charged, its files as delivered.
+- [ ] Pick from Loft → back with the file → run → the delivery lists it under
+      "Made from".
+- [ ] `POST http://localhost:9100/settings` with `month_limit=1` (form-encoded;
+      it changes only what you send) → the next paid action shows Loft's
+      refusal and does no work. Put it back with `month_limit=500`.
+- [ ] `POST http://localhost:9100/expire` → the app still works (it refreshed:
+      the sandbox page's call list shows a 401, then "refreshed its key").
+- [ ] `POST http://localhost:9100/sign-out-all` → the app asks the person to
+      sign in again, without an error page.
+- [ ] Sign out in the app → signed out; Sign in works again.
+- [ ] A run that fails on purpose → the error shown, the run released.
+
+If you can't run anything, say so and give the person these checks instead.
+
+### B4. The one step only the person can do
 
 Registering the tool needs their Loft login. Tell them exactly this, filling
 in their app's address:
 
+> It works against the Loft sandbox. To make it real:
+>
 > 1. Go to https://app.loftapps.com/user/developer (sign up if you don't have
 >    a Loft account) and click **Register a tool**.
 > 2. Give it your app's name, and this return address:
 >    `<app url>/loft/callback` (add `http://localhost:<port>/loft/callback`
 >    too while you test).
-> 3. Open the tool, copy the **client ID** under **Integrate**, and paste it
->    as `LOFT_CLIENT_ID` in `.env`.
+> 3. Open the tool, copy the **client ID** under **Integrate**, and set
+>    `LOFT_CLIENT_ID=<it>` and `LOFT_URL=https://app.loftapps.com` in `.env`.
 
-Add `LOFT_CLIENT_ID`, `LOFT_URL=https://app.loftapps.com` and `APP_URL` to the
-app's `.env.example`. There is no client secret.
+Add `LOFT_CLIENT_ID`, `LOFT_URL` and `APP_URL` to the app's `.env.example`,
+with the sandbox values as they are (`LOFT_URL=http://localhost:9100`) and
+the real ones commented beside them. There is no client secret.
 
 The tool works in their own organization straight away; other studios can use
 it once Loft has reviewed it. They don't need to do anything for the review.
-
-## 4. Check it works
-
-Run the app and walk the person through it (or do it yourself if you can drive
-a browser):
-
-- [ ] **Sign in with Loft** → Loft asks to enable the tool (pick a project, a
-      monthly limit) → back in the app, signed in, tokens left shown.
-- [ ] Run a paid action → it succeeds, and the result is in the project's
-      **Tools** library in Loft, under the tool's name.
-- [ ] **Pick from Loft** (publish a take in the project first) → choose it →
-      back in the app with that file → run → in Loft, the result's history
-      shows the picked file as what it was made from.
-- [ ] **Developers** in Loft shows the run and the tokens charged.
-- [ ] Set the monthly limit below one run's price (Loft › Outside Tools ›
-      Change) and run again → the app shows Loft's refusal and does no work.
-- [ ] Make a run fail on purpose (give it an input it can't read, such as a
-      text file renamed `.png`) → the app shows the error, nothing is charged.
+Once it's real, the same checks apply in Loft: the run shows in
+**Developers**, the result in the project's **Tools** library, and the
+monthly limit is under Loft › Outside Tools › Change.
 
 ## Reference
 
+- [`website/`](website/): a website where people generate (Path A), one page.
+- [`clients/browser/`](clients/browser/): the browser client and its reference.
+- [`hello/`](hello/), [`gradio-upscale/`](gradio-upscale/),
+  [`nextjs-titlecards/`](nextjs-titlecards/): small working tools, one per stack.
 - [`denoiser/`](denoiser/): a complete working app (Flask). `app.py`'s `run()`
-  is the pattern for a paid action; `price()` is how it prices one.
+  is the pattern written out step by step; `price()` is how it prices one.
+- [`sandbox/`](sandbox/): the pretend Loft, and what it does and doesn't do.
 - [`README.md`](README.md): every endpoint, response and refusal code.
