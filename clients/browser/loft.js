@@ -21,13 +21,22 @@
 //     server     Loft's address (default https://app.loftapps.com)
 //     redirect   where Loft sends people back after Allow (default: the page
 //                that called signIn). It must be https, or http on localhost.
+//     clientId   your site's id from Loft's Developers app ("vendor-..."), for a
+//                site registered with a fee; its redirect must be one of the
+//                return addresses registered there. Without it, the site
+//                registers itself on first sign-in, with no fee.
 //
 // loft.ready()                       finishes a sign-in if Loft just sent the
-//                                    person back here; call it on every page
+//                                    person back here, and checks the person is
+//                                    still signed in; call it on every page
+// loft.onChange(fn)                  fn() when the person signs in or out: here,
+//                                    in another tab, or by signing out of Loft
 // loft.signedIn                      true once signed in
 // loft.signIn() / loft.signOut()
 // loft.organization                  {code, name}
 // loft.buyTokensUrl                  Loft's page for buying more tokens
+// loft.feePercent                    your fee on each generation, as the person
+//                                    allowed it (sites registered with a fee)
 // await loft.me()                    {login, display_name, email}
 // await loft.wallet()                {balance_tokens, spent_tokens}
 // await loft.projects()              [{code, name}]
@@ -124,10 +133,25 @@
     this.name = options.name;
     this.server = (options.server || DEFAULT_SERVER).replace(/\/+$/, "");
     this.redirect = options.redirect || null;
+    this.registeredId = options.clientId || null;
     this.storeKey = "loft:" + this.server;
     this._files = {};
+    this._listeners = [];
     this._load();
+    // Signed in or out in another tab of this site.
+    var self = this;
+    window.addEventListener("storage", function (e) {
+      if (e.key === self.storeKey) { self._load(); self._changed(); }
+    });
   }
+
+  Client.prototype.onChange = function (fn) {
+    this._listeners.push(fn);
+  };
+
+  Client.prototype._changed = function () {
+    this._listeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+  };
 
   Client.prototype._load = function () {
     try {
@@ -138,12 +162,15 @@
     this.signedIn = !!(this.session && this.session.access_token);
     this.organization = this.session ? this.session.organization : null;
     this.buyTokensUrl = this.session ? this.session.buy_tokens_url : null;
+    this.feePercent = this.session ? Number(this.session.fee_percent || 0) : 0;
   };
 
   Client.prototype._save = function (session) {
+    var was = this.signedIn;
     if (session) localStorage.setItem(this.storeKey, JSON.stringify(session));
     else localStorage.removeItem(this.storeKey);
     this._load();
+    if (was !== this.signedIn) this._changed();
   };
 
   // ── Sign in with Loft ─────────────────────────────────────────────────────
@@ -151,6 +178,7 @@
   // A site registers itself the first time; Loft signs the registration, so
   // the client id can be kept and reused. One per return address.
   Client.prototype._clientId = function (redirect) {
+    if (this.registeredId) return Promise.resolve(this.registeredId);
     var key = "loft:client:" + this.server + ":" + redirect + ":" + this.name;
     var known = localStorage.getItem(key);
     if (known) return Promise.resolve(known);
@@ -187,7 +215,7 @@
   Client.prototype.ready = function () {
     var params = new URLSearchParams(location.search);
     var pending = JSON.parse(sessionStorage.getItem("loft:pending") || "null");
-    if (!pending || params.get("state") !== pending.state) return Promise.resolve(this);
+    if (!pending || params.get("state") !== pending.state) return this._check();
     sessionStorage.removeItem("loft:pending");
     var self = this;
     // Back to where the person clicked Sign in: this page without Loft's
@@ -209,6 +237,14 @@
       clean();
       return self;
     });
+  };
+
+  // Still signed in? A website's sign-in lasts as long as the person's Loft
+  // session: signing out of Loft ends it. A refused key clears itself (_call).
+  Client.prototype._check = function () {
+    var self = this;
+    if (!this.signedIn) return Promise.resolve(this);
+    return this._call("GET", "/context").then(function () { return self; }, function () { return self; });
   };
 
   Client.prototype._token = function (form, clientId) {

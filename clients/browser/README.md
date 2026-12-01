@@ -29,9 +29,9 @@ its cost show in Loft like any other generation.
 
 | Call | Returns |
 |---|---|
-| `Loft.init({ name, server?, redirect? })` | the client. `redirect` defaults to the page that calls `signIn`; it must be https, or http on localhost |
+| `Loft.init({ name, server?, redirect?, clientId? })` | the client. `redirect` defaults to the page that calls `signIn`; it must be https, or http on localhost. `clientId`: your registered id, for a site with a fee |
 | `loft.ready()` | finishes a sign-in when Loft sends the person back; call it on every page |
-| `loft.signedIn`, `loft.organization`, `loft.buyTokensUrl` | state after sign-in |
+| `loft.signedIn`, `loft.organization`, `loft.buyTokensUrl`, `loft.feePercent` | state after sign-in |
 | `loft.signIn()`, `loft.signOut()` | |
 | `loft.me()` | `{login, display_name, email}` |
 | `loft.wallet()` | `{balance_tokens, spent_tokens}` |
@@ -43,6 +43,23 @@ its cost show in Loft like any other generation.
 
 When Loft says no (out of tokens, not allowed), calls throw a `LoftError`
 whose message is written for the person: show it as it is.
+
+## Charging a fee
+
+Register your site in Loft's **Developers** app as *a website where people
+generate*, with your fee as a percentage and your page's address as its
+return address. Then give `loft.js` the id it shows you (`vendor-...`):
+
+```js
+const loft = Loft.init({ name: "My Site", clientId: "vendor-my-site",
+                         redirect: "https://mysite.example/studio.html" });
+```
+
+Loft then adds your fee to every generation made through your site, shows it
+on the Allow page before anyone agrees (`loft.feePercent` is what they
+allowed), and pays your share out with your other earnings. Your page can't
+change or skip it: Loft charges it, not your code. Raising the fee later
+applies to each person only once they sign in again.
 
 The key lives in the browser (localStorage) and refreshes itself. That is the
 trade for having no server: anything on your page can use it, so keep the
