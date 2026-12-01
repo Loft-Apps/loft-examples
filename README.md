@@ -201,18 +201,33 @@ returns, all callable from a web page.
 | `GET /context` | who signed in: `{user: {login, display_name, email}}` |
 | `GET /wallet` | `{balance_tokens, spent_tokens}` |
 | `GET /jobs` | the projects they can use: `{jobs: [{code, name}]}` |
-| `GET /jobs/<job>/models?type=text_to_image` | `{models: [{model, name, description, types, params, default}]}`; `default` lists the types the project uses that model for |
+| `POST /jobs` `{name, description}` | starts a project (201): `{code, name, ...}`; 403 if the person may not make projects or the plan has as many as it allows |
+| `GET /jobs/<job>/models?type=text_to_image` | `{models: [{model, name, family, description, types, inputs, slots, params, default, price}]}`; `params`: `{key: {title, type: select \| number \| text \| boolean, values, labels, default, min, max, note, advanced}}`; `default` lists the types the project uses that model for; `slots`: the model's file inputs, `[{role: start_frame \| end_frame \| reference, param: start_image_code \| end_image_code \| reference_image_codes \| input_item_codes, required, max}]`; `price` below |
+| `GET /jobs/<job>/items?app=1&kind=image&limit=50&offset=0` | the project's files, newest first: `{items: [{code, name, kind, status, asset_code, created_on, created_by, prompt, model}]}`; `app=1`: only what this site made or added; `mine=1`: only the person's; `prompt`/`model` for generations |
+| `POST /jobs/<job>/files` multipart `files`, optional `note`, `inputs` (item codes, comma separated) | adds files (201): `{asset_code, items: [{code, name, kind}]}`, in the site's asset in the Tools library; pass a code to `generate` as `start_image_code` or in `input_item_codes` |
 | `POST /jobs/<job>/generate` `{model, prompt, params}` | starts a run: `{queue_code}`; lands in the project's Tools library, under the site's name |
 | `GET /queue/<queue_code>` | `{status: pending \| running \| complete \| error, error, items: [{code, name}]}` |
 | `GET /items/<code>/file` | the file |
+
+One call needs no key and sits at the server's root, for a pricing page
+shown before anyone signs in:
+
+| Call | Returns |
+|---|---|
+| `GET /api/v1/models?type=text_to_image` | Loft's catalogue: `{models: [{model, name, family, description, types, price}], unit: "tokens", round_to: 5, rounding}`; `family` is Loft's family name ("Kling", "Seedream"), to match a site's own lineup by |
+
+`price` is `{per: "image" | "second" | "megapixel" | "run", tokens, typical, by_resolution?}`:
+`tokens` per unit, `typical` one run at the model's default settings, and
+`by_resolution` where resolution sets the rate; `null` when the model can't
+be priced ahead. A run is charged what it used, rounded up to 5 tokens.
 
 Refusals carry `message`, written for the person: show it as it is.
 
 | Status | When |
 |---|---|
-| 400 | not enough tokens ("Not enough tokens (this needs 12, you have 3). Add tokens to continue."), an unknown model, no prompt |
+| 400 | not enough tokens ("Not enough tokens (this needs 12, you have 3). Add tokens to continue."), an unknown model, no prompt, a setting the model doesn't have or a value it doesn't take, or a required input left empty (the message names the key to fix; checked before anything is charged) |
 | 401 | the key lapsed (refresh it), or the person signed out of Loft ("You signed out of Loft, so this website was signed out too. Sign in again.") and the refresh fails too: show them signed out |
-| 403 | a project they can't use, or a site with a fee their organization hasn't allowed |
+| 403 | a project they can't use, a site with a fee their organization hasn't allowed, or a call the site's key wasn't allowed when the person signed in (keys from before a site could add files or start projects: sign in again) |
 
 A run that fails or costs nothing is charged nothing; its tokens come back.
 

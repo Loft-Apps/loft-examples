@@ -1,0 +1,1466 @@
+{
+ "taken": "2026-12-01",
+ "models": [
+  {
+   "model": "f5-tts",
+   "name": "F5-TTS",
+   "family": "F5-TTS",
+   "description": "Zero-shot voice cloning text-to-speech. Provide a short reference clip of the target voice and the line to speak; F5 reproduces the timbre and cadence in the new line.",
+   "types": [
+    "text_to_audio"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 0.75,
+    "typical": 5
+   }
+  },
+  {
+   "model": "eleven-v3-tts",
+   "name": "Eleven v3 TTS",
+   "family": "Eleven",
+   "description": "Expressive, studio-grade text-to-speech in 70+ languages. Pick a built-in voice and write the line; inline tags like [whispers], [laughs] or [sighs] steer the delivery. No reference clip needed.",
+   "types": [
+    "text_to_audio"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 4.5,
+    "typical": 5
+   }
+  },
+  {
+   "model": "eleven-v4-tts",
+   "name": "Eleven v4 TTS",
+   "family": "Eleven",
+   "description": "ElevenLabs' newest text-to-speech. Pick a built-in voice and write the line; inline tags like [whispers] or [laughs] steer the delivery, and IPA pins exact pronunciation.",
+   "types": [
+    "text_to_audio"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 3.75,
+    "typical": 5
+   }
+  },
+  {
+   "model": "eleven-v4-turbo-tts",
+   "name": "Eleven v4 Turbo TTS",
+   "family": "Eleven",
+   "description": "Faster, half-price Eleven v4 for drafts and long reads. Same voices and inline delivery tags.",
+   "types": [
+    "text_to_audio"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 1.8,
+    "typical": 5
+   }
+  },
+  {
+   "model": "eleven-sound-effects",
+   "name": "Eleven Sound Effects",
+   "family": "Eleven Sound Effects",
+   "description": "Sound effects from a text description: footsteps on gravel, a door creaking open, distant thunder, a sci-fi UI blip. Up to 22 seconds, optionally seamlessly looping for ambiences.",
+   "types": [
+    "text_to_audio"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 3.0,
+    "typical": 5
+   }
+  },
+  {
+   "model": "mmaudio-sound-for-video",
+   "name": "MMAudio (sound for video)",
+   "family": "MMAudio",
+   "description": "Adds synchronized sound to a silent clip: footsteps land on the footfalls, impacts on the hits. Describe the sound you want; the output is the same video with the generated audio track. Up to 30 seconds.",
+   "types": [
+    "video_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 0.15,
+    "typical": 5
+   }
+  },
+  {
+   "model": "seedance-2.5",
+   "name": "Seedance 2.5",
+   "family": "Seedance",
+   "description": "Clips to 30s, omni references (up to 30 images / 10 videos / 10 audio), native audio.",
+   "types": [
+    "text_to_video",
+    "image_to_video"
+   ],
+   "price": null
+  },
+  {
+   "model": "seedance-2.0",
+   "name": "Seedance 2.0",
+   "family": "Seedance",
+   "description": "Strong motion physics, native audio, role-tagged inputs.",
+   "types": [
+    "text_to_video",
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 23,
+    "typical": 115,
+    "by_resolution": {
+     "480p": 11,
+     "720p": 23,
+     "1080p": 57,
+     "4k": 117
+    }
+   }
+  },
+  {
+   "model": "seedance-2.0-fast",
+   "name": "Seedance 2.0 Fast",
+   "family": "Seedance",
+   "description": "Strong motion physics, native audio, role-tagged inputs.",
+   "types": [
+    "text_to_video",
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 18,
+    "typical": 90,
+    "by_resolution": {
+     "480p": 9,
+     "720p": 18
+    }
+   }
+  },
+  {
+   "model": "seedream-5.0-pro",
+   "name": "Seedream 5.0 Pro",
+   "family": "Seedream",
+   "description": "Strong text rendering and prompt adherence.",
+   "types": [
+    "text_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 4.5,
+    "typical": 5,
+    "by_resolution": {
+     "1K": 3.0,
+     "2K": 4.5
+    }
+   }
+  },
+  {
+   "model": "seedream-5.0-pro-edit",
+   "name": "Seedream 5.0 Pro Edit",
+   "family": "Seedream",
+   "description": "Up to 10 references for composites, text overlays, and brand asset workflows.",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 4.5,
+    "typical": 5,
+    "by_resolution": {
+     "1K": 3.0,
+     "2K": 4.5
+    }
+   }
+  },
+  {
+   "model": "gpt-image-1",
+   "name": "GPT Image 1",
+   "family": "GPT Image",
+   "description": "OpenAI's state-of-the-art image generation model with strong prompt adherence and creative versatility.",
+   "types": [
+    "text_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 37.5,
+    "typical": 40
+   }
+  },
+  {
+   "model": "gpt-image-1-edit",
+   "name": "GPT Image 1 Edit",
+   "family": "GPT Image",
+   "description": "OpenAI's image editing model. Transform existing images with text prompts.",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 37.5,
+    "typical": 40
+   }
+  },
+  {
+   "model": "gpt-image-1.5-edit",
+   "name": "GPT Image 1.5 Edit",
+   "family": "GPT Image",
+   "description": "OpenAI's latest image editing model. Strong prompt adherence with fine-grained detail preservation.",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 30.0,
+    "typical": 30
+   }
+  },
+  {
+   "model": "gpt-image-2",
+   "name": "GPT Image 2",
+   "family": "GPT Image",
+   "description": "OpenAI's GPT Image 2. Highly detailed images with fine typography.",
+   "types": [
+    "text_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 21.75,
+    "typical": 25
+   }
+  },
+  {
+   "model": "gpt-image-2-edit",
+   "name": "GPT Image 2 Edit",
+   "family": "GPT Image",
+   "description": "OpenAI's GPT Image 2 editing model. Fine-grained edits from up to 16 reference images.",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 21.75,
+    "typical": 25
+   }
+  },
+  {
+   "model": "gpt-image-2.5",
+   "name": "GPT Image 2.5",
+   "family": "GPT Image",
+   "description": "OpenAI's GPT Image 2.5 (Flare), its default image model. Fast, with natural lighting, rich textures, complex layouts and transparent backgrounds.",
+   "types": [
+    "text_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 5.4,
+    "typical": 10
+   }
+  },
+  {
+   "model": "gpt-image-2.5-edit",
+   "name": "GPT Image 2.5 Edit",
+   "family": "GPT Image",
+   "description": "OpenAI's GPT Image 2.5 (Flare) editing model. Changes only what you ask, keeping subject, composition and background intact.",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 5.4,
+    "typical": 10
+   }
+  },
+  {
+   "model": "gpt-image-2.5-sunburst",
+   "name": "GPT Image 2.5 Sunburst",
+   "family": "GPT Image",
+   "description": "OpenAI's GPT Image 2.5 Sunburst. Precision-focused for premium work: extra fidelity on intricate detail, at the cost of longer generation times.",
+   "types": [
+    "text_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 5.4,
+    "typical": 10
+   }
+  },
+  {
+   "model": "gpt-image-2.5-sunburst-edit",
+   "name": "GPT Image 2.5 Sunburst Edit",
+   "family": "GPT Image",
+   "description": "OpenAI's GPT Image 2.5 Sunburst editing model. The tightest control: edits scoped precisely to the instruction across many rounds of revision.",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 5.4,
+    "typical": 10
+   }
+  },
+  {
+   "model": "minimax-h3",
+   "name": "MiniMax H3",
+   "family": "MiniMax",
+   "description": "MiniMax H3 text-to-video. Up to 4K and 15 seconds, with native audio.",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 7.5,
+    "typical": 40
+   }
+  },
+  {
+   "model": "minimax-h3-image-to-video",
+   "name": "MiniMax H3 Image to Video",
+   "family": "MiniMax",
+   "description": "Animate a start frame with MiniMax H3, or give a first and last frame to control the transition. Up to 4K and 15 seconds.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 7.5,
+    "typical": 40
+   }
+  },
+  {
+   "model": "minimax-h3-reference-to-video",
+   "name": "MiniMax H3 Reference to Video",
+   "family": "MiniMax",
+   "description": "MiniMax H3 from references: up to 9 images for subject and style consistency. No start frame needed. Up to 4K and 15 seconds.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 7.5,
+    "typical": 40
+   }
+  },
+  {
+   "model": "minimax-h3-max",
+   "name": "MiniMax H3 Max",
+   "family": "MiniMax",
+   "description": "",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 7.5,
+    "typical": 40
+   }
+  },
+  {
+   "model": "minimax-h3-max-image-to-video",
+   "name": "MiniMax H3 Max Image to Video",
+   "family": "MiniMax",
+   "description": "Up to 1080p and 15 seconds.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 7.5,
+    "typical": 40
+   }
+  },
+  {
+   "model": "dop-turbo",
+   "name": "DoP Turbo",
+   "family": "DoP",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 61.05,
+    "typical": 65
+   }
+  },
+  {
+   "model": "dop-lite",
+   "name": "DoP Lite",
+   "family": "DoP",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 18.75,
+    "typical": 20
+   }
+  },
+  {
+   "model": "dop-standard",
+   "name": "DoP Standard",
+   "family": "DoP",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 84.45,
+    "typical": 85
+   }
+  },
+  {
+   "model": "popcorn",
+   "name": "Popcorn",
+   "family": "Popcorn",
+   "description": "",
+   "types": [
+    "text_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 13.8,
+    "typical": 15
+   }
+  },
+  {
+   "model": "soul-reference",
+   "name": "Soul Reference",
+   "family": "Soul Reference",
+   "description": "",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 14.1,
+    "typical": 15
+   }
+  },
+  {
+   "model": "soul-standard",
+   "name": "Soul Standard",
+   "family": "Soul",
+   "description": "",
+   "types": [
+    "text_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 14.1,
+    "typical": 15
+   }
+  },
+  {
+   "model": "kling-2.1-master-image-to-video",
+   "name": "Kling 2.1 Master Image to Video",
+   "family": "Kling",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 210.0,
+    "typical": 210
+   }
+  },
+  {
+   "model": "kling-2.1-master-text-to-video",
+   "name": "Kling 2.1 Master Text to Video",
+   "family": "Kling",
+   "description": "",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 210.0,
+    "typical": 210
+   }
+  },
+  {
+   "model": "kling-2.1-pro-image-to-video",
+   "name": "Kling 2.1 Pro Image to Video",
+   "family": "Kling",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 73.5,
+    "typical": 75
+   }
+  },
+  {
+   "model": "kling-2.1-standard-image-to-video",
+   "name": "Kling 2.1 Standard Image to Video",
+   "family": "Kling",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 42.0,
+    "typical": 45
+   }
+  },
+  {
+   "model": "kling-2.5-turbo-pro-image-to-video",
+   "name": "Kling 2.5 Turbo Pro Image to Video",
+   "family": "Kling",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 52.5,
+    "typical": 55
+   }
+  },
+  {
+   "model": "kling-2.5-turbo-pro-text-to-video",
+   "name": "Kling 2.5 Turbo Pro Text to Video",
+   "family": "Kling",
+   "description": "",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 52.5,
+    "typical": 55
+   }
+  },
+  {
+   "model": "kling-2.5-turbo-standard-image-to-video",
+   "name": "Kling 2.5 Turbo Standard Image to Video",
+   "family": "Kling",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 31.5,
+    "typical": 35
+   }
+  },
+  {
+   "model": "hailuo-02-pro-image-to-video",
+   "name": "Hailuo 02 Pro Image to Video",
+   "family": "Hailuo",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 73.2,
+    "typical": 75
+   }
+  },
+  {
+   "model": "hailuo-02-pro-text-to-video",
+   "name": "Hailuo 02 Pro Text to Video",
+   "family": "Hailuo",
+   "description": "",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 73.2,
+    "typical": 75
+   }
+  },
+  {
+   "model": "hailuo-02-standard-image-to-video",
+   "name": "Hailuo 02 Standard Image to Video",
+   "family": "Hailuo",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 42.0,
+    "typical": 45
+   }
+  },
+  {
+   "model": "hailuo-02-standard-text-to-video",
+   "name": "Hailuo 02 Standard Text to Video",
+   "family": "Hailuo",
+   "description": "",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 13.5,
+    "typical": 15
+   }
+  },
+  {
+   "model": "hailuo-2.3-fast-pro-image-to-video",
+   "name": "Hailuo 2.3 Fast Pro Image to Video",
+   "family": "Hailuo",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 49.5,
+    "typical": 50
+   }
+  },
+  {
+   "model": "hailuo-2.3-fast-standard-image-to-video",
+   "name": "Hailuo 2.3 Fast Standard Image to Video",
+   "family": "Hailuo",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 28.5,
+    "typical": 30
+   }
+  },
+  {
+   "model": "hailuo-2.3-pro-image-to-video",
+   "name": "Hailuo 2.3 Pro Image to Video",
+   "family": "Hailuo",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 73.5,
+    "typical": 75
+   }
+  },
+  {
+   "model": "hailuo-2.3-pro-text-to-video",
+   "name": "Hailuo 2.3 Pro Text to Video",
+   "family": "Hailuo",
+   "description": "",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 73.5,
+    "typical": 75
+   }
+  },
+  {
+   "model": "hailuo-2.3-standard-image-to-video",
+   "name": "Hailuo 2.3 Standard Image to Video",
+   "family": "Hailuo",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 42.0,
+    "typical": 45
+   }
+  },
+  {
+   "model": "hailuo-2.3-standard-text-to-video",
+   "name": "Hailuo 2.3 Standard Text to Video",
+   "family": "Hailuo",
+   "description": "",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 42.0,
+    "typical": 45
+   }
+  },
+  {
+   "model": "wan-2.5-preview-image-to-video",
+   "name": "Wan 2.5 Preview Image to Video",
+   "family": "Wan",
+   "description": "",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 75.0,
+    "typical": 75
+   }
+  },
+  {
+   "model": "wan-2.5-preview-text-to-video",
+   "name": "Wan 2.5 Preview Text to Video",
+   "family": "Wan",
+   "description": "",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 75.0,
+    "typical": 75
+   }
+  },
+  {
+   "model": "imagen-4",
+   "name": "Imagen 4",
+   "family": "Imagen",
+   "description": "Google's highest quality dedicated image generation model. Exceptional photorealism and prompt adherence.",
+   "types": [
+    "text_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 6.0,
+    "typical": 10
+   }
+  },
+  {
+   "model": "kling-2.6-pro",
+   "name": "Kling 2.6 Pro",
+   "family": "Kling",
+   "description": "Kling's professional text-to-video model with native audio generation. Strong cinematic quality and motion coherence.",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 42,
+    "typical": 210
+   }
+  },
+  {
+   "model": "kling-2.6-pro-image-to-video",
+   "name": "Kling 2.6 Pro Image to Video",
+   "family": "Kling",
+   "description": "Animate a start frame into video with Kling 2.6 Pro. Native audio; start frame only \u2014 for an end frame or references use Kling 3.0 / O3.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 42,
+    "typical": 210
+   }
+  },
+  {
+   "model": "kling-3.0-pro",
+   "name": "Kling 3.0 Pro",
+   "family": "Kling",
+   "description": "Kling's latest 3.0 Pro text-to-video model. Multi-shot storyboarding, native audio, and top-tier cinematic quality.",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 42,
+    "typical": 210
+   }
+  },
+  {
+   "model": "kling-3.0-standard",
+   "name": "Kling 3.0 Standard",
+   "family": "Kling",
+   "description": "Kling 3.0 Standard text-to-video. Great quality at a lower cost than Pro, with multi-shot and audio support.",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 12,
+    "typical": 60
+   }
+  },
+  {
+   "model": "kling-3.0-pro-image-to-video",
+   "name": "Kling 3.0 Pro Image to Video",
+   "family": "Kling",
+   "description": "Animate a reference image into video with Kling 3.0 Pro. Multi-shot storyboarding and native audio.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 42,
+    "typical": 210
+   }
+  },
+  {
+   "model": "kling-3.0-standard-image-to-video",
+   "name": "Kling 3.0 Standard Image to Video",
+   "family": "Kling",
+   "description": "Animate a reference image into video with Kling 3.0 Standard. Cost-effective with native audio support.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 12,
+    "typical": 60
+   }
+  },
+  {
+   "model": "kling-o3-pro",
+   "name": "Kling O3 Pro",
+   "family": "Kling",
+   "description": "Kling O3 Omni Pro text-to-video. For reference-driven workflows use the O3 Reference to Video models instead.",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 42,
+    "typical": 210
+   }
+  },
+  {
+   "model": "kling-o3-image-to-video",
+   "name": "Kling O3 Image to Video",
+   "family": "Kling",
+   "description": "Kling O3 Omni image-to-video. Animates a start frame, with an optional end frame; for character/style references use the O3 Reference to Video models.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 15,
+    "typical": 75
+   }
+  },
+  {
+   "model": "kling-o3-pro-reference-to-video",
+   "name": "Kling O3 Pro Reference to Video",
+   "family": "Kling",
+   "description": "Kling O3 Pro reference-to-video. Anchors a start frame, takes an optional end frame, and binds up to 4 reference images for character/style consistency. Mention as @Image1, @Image2 in the prompt to bind explicitly.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": null
+  },
+  {
+   "model": "kling-o3-standard-reference-to-video",
+   "name": "Kling O3 Standard Reference to Video",
+   "family": "Kling",
+   "description": "Kling O3 Standard reference-to-video. Anchors a start frame, takes an optional end frame, and binds up to 4 reference images for character/style consistency. Cost-effective alternative to Pro.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": null
+  },
+  {
+   "model": "kling-4.0",
+   "name": "Kling 4.0",
+   "family": "Kling",
+   "description": "Kling 4.0 text-to-video. Up to 30 seconds at up to 4K, with per-shot prompts for multi-shot sequences.",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 23.55,
+    "typical": 120
+   }
+  },
+  {
+   "model": "kling-4.0-image-to-video",
+   "name": "Kling 4.0 Image to Video",
+   "family": "Kling",
+   "description": "Animate a start frame with Kling 4.0. Optional end frame and up to 8 keyframes in between; up to 30 seconds at up to 4K. For character references, use Kling 4.0 Reference to Video.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 23.55,
+    "typical": 120
+   }
+  },
+  {
+   "model": "kling-4.0-reference-to-video",
+   "name": "Kling 4.0 Reference to Video",
+   "family": "Kling",
+   "description": "Kling 4.0 reference-to-video. Binds up to 10 reference images for character and style consistency, with an optional start and end frame. Mention them as @Image1, @Image2 in the prompt.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 23.55,
+    "typical": 120
+   }
+  },
+  {
+   "model": "sync-1.7-lipsync",
+   "name": "Sync 1.7 Lipsync",
+   "family": "Sync",
+   "description": "Production-grade lipsync. Takes a source video and an audio track, regenerates the mouth region per frame to match the new dialogue while preserving the original head pose, expression, and background.",
+   "types": [
+    "lipsync"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 15.0,
+    "typical": 75
+   }
+  },
+  {
+   "model": "ltx-2-19b",
+   "name": "LTX-2 19B",
+   "family": "LTX",
+   "description": "Open-source text-to-video with audio generation, camera control LoRAs, and ProRes output. Cost-effective at $0.0018/megapixel.",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 7.5,
+    "typical": 40
+   }
+  },
+  {
+   "model": "ltx-2-19b-image-to-video",
+   "name": "LTX-2 19B Image to Video",
+   "family": "LTX",
+   "description": "Animate an image into video with LTX-2 19B. Supports audio generation, end-frame conditioning, and camera LoRAs.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 7.5,
+    "typical": 40
+   }
+  },
+  {
+   "model": "nano-banana-pro",
+   "name": "Nano Banana Pro",
+   "family": "Nano Banana",
+   "description": "Google's state-of-the-art image generation model",
+   "types": [
+    "text_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 6.0,
+    "typical": 10
+   }
+  },
+  {
+   "model": "nano-banana-pro-edit",
+   "name": "Nano Banana Pro Edit",
+   "family": "Nano Banana",
+   "description": "Google's state-of-the-art image editing model. Edit existing images with text prompts.",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 6.0,
+    "typical": 10
+   }
+  },
+  {
+   "model": "nano-banana-2",
+   "name": "Nano Banana 2",
+   "family": "Nano Banana",
+   "description": "Google's Gemini 3.1 Flash Image model. Fast, vibrant, high-fidelity image generation with optional web search and reasoning.",
+   "types": [
+    "text_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 6.0,
+    "typical": 10
+   }
+  },
+  {
+   "model": "nano-banana-2-edit",
+   "name": "Nano Banana 2 Edit",
+   "family": "Nano Banana",
+   "description": "Google's Gemini 3.1 Flash Image editing model. Semantic edits without masks \u2014 just describe the change.",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 6.0,
+    "typical": 10
+   }
+  },
+  {
+   "model": "nano-banana-2.1",
+   "name": "Nano Banana 2.1",
+   "family": "Nano Banana",
+   "description": "Google's Nano Banana 2.1. Up to 4K output, wide and extreme aspect ratios, and optional web search grounding.",
+   "types": [
+    "text_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 6.0,
+    "typical": 10
+   }
+  },
+  {
+   "model": "nano-banana-2.1-edit",
+   "name": "Nano Banana 2.1 Edit",
+   "family": "Nano Banana",
+   "description": "Google's Nano Banana 2.1 editing model. Describe the change; takes several reference images and outputs up to 4K.",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 6.6,
+    "typical": 10
+   }
+  },
+  {
+   "model": "magpie-tts-multilingual",
+   "name": "Magpie TTS Multilingual",
+   "family": "Magpie TTS Multilingual",
+   "description": "Pick a built-in voice and a line to speak \u2014 no reference clip needed.",
+   "types": [
+    "text_to_audio"
+   ],
+   "price": null
+  },
+  {
+   "model": "recraft-v3",
+   "name": "Recraft V3",
+   "family": "Recraft",
+   "description": "Excellent text rendering, vector art, and brand-style images.",
+   "types": [
+    "text_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 6.0,
+    "typical": 10
+   }
+  },
+  {
+   "model": "fibo-relight-bria",
+   "name": "Fibo Relight (Bria)",
+   "family": "Fibo Relight",
+   "description": "Bria Fibo Edit relighting. Changes only the light on an existing image from a fixed menu of direction and light type (midday, low-angle sun, blue hour, moonlight, overcast, spotlight, studio...). Keeps subject, framing and detail. No prompt. Trained on licensed data, commercial-safe. The first choice for \"relight this\", \"make it dusk\", \"moonlight\".",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 6.0,
+    "typical": 10
+   }
+  },
+  {
+   "model": "relighting",
+   "name": "Relighting",
+   "family": "Relighting",
+   "description": "Applies a named lighting style (golden hour, blue hour, backlight, rim light, candlelight, neon, dramatic, soft, hard...) to an existing image and keeps the content. No prompt. Use when the user's words match this menu better than Fibo's.",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 6.0,
+    "typical": 10
+   }
+  },
+  {
+   "model": "ic-light-v2",
+   "name": "IC-Light v2",
+   "family": "IC-Light",
+   "description": "IC-Light v2 (lllyasviel). Prompt-driven relighting with a chosen light direction. Re-renders the subject under the described light and can rebuild the background from the prompt, so fine texture drifts. For dramatic, described setups the menus cannot express (\"lit by one candle from the left\"), not for subtle changes. Billed per megapixel.",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "megapixel",
+    "tokens": 15.0,
+    "typical": 15
+   }
+  },
+  {
+   "model": "id-v2v-relight-video",
+   "name": "ID-V2V Relight (video)",
+   "family": "ID-V2V Relight",
+   "description": "Eyeline Labs / Netflix ID-V2V relighting for a whole clip. Takes the source video plus ONE relit first frame (make that frame with Fibo Relight or IC-Light first) and carries the new lighting through the take while keeping performance, framing and scene. 480p or 720p, up to 81 frames per job. Billed per second of output.",
+   "types": [
+    "video_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 30.0,
+    "typical": 150
+   }
+  },
+  {
+   "model": "reve-edit",
+   "name": "Reve Edit",
+   "family": "Reve",
+   "description": "Reve\u2019s edit model lets you upload an existing image and then transform it via a text prompt",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 6.0,
+    "typical": 10
+   }
+  },
+  {
+   "model": "runway-gen-4.5",
+   "name": "Runway Gen-4.5",
+   "family": "Runway",
+   "description": "Runway's flagship text-to-video. Strong temporal consistency, professional motion quality.",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 18.0,
+    "typical": 90
+   }
+  },
+  {
+   "model": "runway-gen-4.5-image-to-video",
+   "name": "Runway Gen-4.5 Image to Video",
+   "family": "Runway",
+   "description": "Animate a reference image with Runway Gen-4.5. Best-in-class motion preservation and character stability.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 18.0,
+    "typical": 90
+   }
+  },
+  {
+   "model": "runway-gen-4-turbo",
+   "name": "Runway Gen-4 Turbo",
+   "family": "Runway",
+   "description": "Faster, cheaper Runway image-to-video. Lower fidelity than Gen-4.5 but great for iteration.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 7.5,
+    "typical": 40
+   }
+  },
+  {
+   "model": "runway-gen-4-aleph",
+   "name": "Runway Gen-4 Aleph",
+   "family": "Runway",
+   "description": "Runway's in-context video editor. Restyle, transform, swap objects/characters while preserving motion.",
+   "types": [
+    "video_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 22.5,
+    "typical": 115
+   }
+  },
+  {
+   "model": "seedance-2.0-image-to-video",
+   "name": "Seedance 2.0 Image to Video",
+   "family": "Seedance",
+   "description": "Start + optional end frame, native audio. Cost-effective fast iteration.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 45.51,
+    "typical": 230
+   }
+  },
+  {
+   "model": "seedance-2.0-reference-to-video",
+   "name": "Seedance 2.0 Reference to Video",
+   "family": "Seedance",
+   "description": "Up to 9 reference images for character/style consistency. Mention as @Image1, @Image2 in the prompt to bind explicitly.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 45.51,
+    "typical": 230
+   }
+  },
+  {
+   "model": "seedream-5.0-lite",
+   "name": "Seedream 5.0 Lite",
+   "family": "Seedream",
+   "description": "Strong text rendering and prompt adherence; default Seedream for fresh generations.",
+   "types": [
+    "text_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 5.25,
+    "typical": 10
+   }
+  },
+  {
+   "model": "seedream-4.5",
+   "name": "Seedream 4.5",
+   "family": "Seedream",
+   "description": "Up to 4MP output, unified with the v4.5 edit model.",
+   "types": [
+    "text_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 6.0,
+    "typical": 10
+   }
+  },
+  {
+   "model": "seedream-4.5-edit",
+   "name": "Seedream 4.5 Edit",
+   "family": "Seedream",
+   "description": "Great for product composites, text overlays, and brand asset workflows.",
+   "types": [
+    "image_to_image"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 6.0,
+    "typical": 10
+   }
+  },
+  {
+   "model": "trellis-2",
+   "name": "Trellis 2",
+   "family": "Trellis",
+   "description": "Convert a single image into a textured 3D GLB mesh (Microsoft TRELLIS 2). Native 3D generative model with high-quality geometry and texture.",
+   "types": [
+    "image_to_3d"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 45.0,
+    "typical": 45
+   }
+  },
+  {
+   "model": "tripo-3d-v2.5",
+   "name": "Tripo 3D v2.5",
+   "family": "Tripo",
+   "description": "Convert a single image into a textured 3D mesh. GLB by default; FBX when quad topology is enabled. PBR materials and optional HD textures.",
+   "types": [
+    "image_to_3d"
+   ],
+   "price": {
+    "per": "run",
+    "tokens": 30.0,
+    "typical": 30
+   }
+  },
+  {
+   "model": "topaz-image-upscale",
+   "name": "Topaz Image Upscale",
+   "family": "Topaz Image Upscale",
+   "description": "Topaz Labs photographic upscaler. The finishing pass for delivery: real detail recovery, face enhancement, and compression repair rather than hallucinated texture.",
+   "types": [
+    "upscale"
+   ],
+   "price": {
+    "per": "image",
+    "tokens": 12.0,
+    "typical": 15
+   }
+  },
+  {
+   "model": "topaz-video-upscale",
+   "name": "Topaz Video Upscale",
+   "family": "Topaz Video Upscale",
+   "description": "Topaz Video AI on an existing clip. Upscales to as much as 4x with temporally aware models, repairs compression and noise, and can interpolate to a higher frame rate. The finishing pass for a locked take.",
+   "types": [
+    "video_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 12.0,
+    "typical": 60
+   }
+  },
+  {
+   "model": "topaz-starlight-upscale",
+   "name": "Topaz Starlight Upscale",
+   "family": "Topaz Starlight Upscale",
+   "description": "Precise 2.6 is the flagship: rebuilds detail on AI-generated or degraded footage with less flicker than 2.5. HQ for clean high-resolution sources, Sharp for a crisper fast pass, Mini for archival material, Fast 2 at half the price. The quality finishing pass for a locked take; takes no prompt.",
+   "types": [
+    "video_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 39.0,
+    "typical": 195
+   }
+  },
+  {
+   "model": "clarity-upscaler",
+   "name": "Clarity Upscaler",
+   "family": "Clarity Upscaler",
+   "description": "High quality detail-enhancing upscaler. Adds plausible texture and detail while increasing resolution. Great for stylized and illustrated content.",
+   "types": [
+    "upscale"
+   ],
+   "price": {
+    "per": "megapixel",
+    "tokens": 3.75,
+    "typical": 5
+   }
+  },
+  {
+   "model": "aura-sr",
+   "name": "Aura SR",
+   "family": "Aura SR",
+   "description": "Fast super-resolution model. Clean upscaling without hallucinated detail \u2014 good for photo-realistic content where fidelity matters.",
+   "types": [
+    "upscale"
+   ],
+   "price": {
+    "per": "megapixel",
+    "tokens": 3.0,
+    "typical": 5
+   }
+  },
+  {
+   "model": "real-esrgan",
+   "name": "Real-ESRGAN",
+   "family": "Real-ESRGAN",
+   "description": "Classic Real-ESRGAN upscaler tuned for real-world photos. Reliable baseline with predictable results.",
+   "types": [
+    "upscale"
+   ],
+   "price": {
+    "per": "megapixel",
+    "tokens": 1.5,
+    "typical": 5
+   }
+  },
+  {
+   "model": "creative-upscaler",
+   "name": "Creative Upscaler",
+   "family": "Creative Upscaler",
+   "description": "Upscales with creative detail enhancement. Hallucinates plausible detail to make low-res images look professional. Best for artistic content.",
+   "types": [
+    "upscale"
+   ],
+   "price": {
+    "per": "megapixel",
+    "tokens": 7.5,
+    "typical": 10
+   }
+  },
+  {
+   "model": "veo-3.1",
+   "name": "Veo 3.1",
+   "family": "Veo",
+   "description": "Google DeepMind's latest state-of-the-art text-to-video generation model with audio synthesis support.",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 60.0,
+    "typical": 300
+   }
+  },
+  {
+   "model": "veo-3.1-image-to-video",
+   "name": "Veo 3.1 Image to Video",
+   "family": "Veo",
+   "description": "Animate a reference image into a video using Google DeepMind's Veo 3.1 with audio generation support.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 60.0,
+    "typical": 300
+   }
+  },
+  {
+   "model": "veo-3.1-reference-to-video",
+   "name": "Veo 3.1 Reference to Video",
+   "family": "Veo",
+   "description": "Generate a video from one or more reference images to maintain consistent subject appearance, powered by Google's Veo 3.1.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 60.0,
+    "typical": 300
+   }
+  },
+  {
+   "model": "veo-3.1-fast",
+   "name": "Veo 3.1 Fast",
+   "family": "Veo",
+   "description": "Faster and more cost-effective text-to-video generation using Google's Veo 3.1. Great for rapid iteration.",
+   "types": [
+    "text_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 22.5,
+    "typical": 115
+   }
+  },
+  {
+   "model": "veo-3.1-fast-image-to-video",
+   "name": "Veo 3.1 Fast Image to Video",
+   "family": "Veo",
+   "description": "Faster, cost-effective image-to-video animation using Google's Veo 3.1. Ideal for quick previews.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 22.5,
+    "typical": 115
+   }
+  },
+  {
+   "model": "veo-3.1-fast-first-last-frame",
+   "name": "Veo 3.1 Fast First/Last Frame",
+   "family": "Veo",
+   "description": "Generate a video that transitions between a first and last frame using Google's Veo 3.1 Fast model.",
+   "types": [
+    "image_to_video"
+   ],
+   "price": {
+    "per": "second",
+    "tokens": 22.5,
+    "typical": 115
+   }
+  }
+ ]
+}

@@ -38,7 +38,10 @@ any of it; if the app has one, it no longer needs model API keys.
 ### A1. Ask nothing, unless they want a fee
 
 Don't ask about prices: people pay Loft's price for each model, from their
-own tokens. Ask only this, once you've wired it in and it works:
+own tokens. If the app shows prices (a pricing page, a cost next to the
+Generate button), read them from Loft (A2 step 6); never type numbers in.
+Ask only this, once you've wired it in and it works (if nobody can answer
+while you work, put the question in your final message instead):
 
 > Do you want to earn from your site? Loft can add your fee to every
 > generation (for example 20%: an image that costs 10 tokens costs 12), shown
@@ -50,6 +53,8 @@ own tokens. Ask only this, once you've wired it in and it works:
    is, next to its pages (in a framework, its `public/` or `static/` folder),
    and load it with a plain `<script src>`. In a React, Vue or Svelte app,
    call it from components through `window.Loft`; it has no packages.
+   If the app already has a `loft.js`, replace the whole file with this one
+   (its first lines and `Loft.version` give its date); never edit it in place.
 2. One client for the whole site, made once:
    `Loft.init({ name: "<the app's name>", server: LOFT_URL })`. Put
    `LOFT_URL` in one place: the sandbox while you build
@@ -58,7 +63,10 @@ own tokens. Ask only this, once you've wired it in and it works:
    - A plain page served by the app's own small server: have the server
      serve a `/config.js` (`window.LOFT_URL = "…"` from its environment) and
      load it before your script.
-   - Plain HTML on a static host: at the top of the script,
+   - Plain HTML on a static host that already loads a `config.js`: put
+     `window.LOFT_URL = window.LOFT_URL || "http://localhost:9100";` there
+     (the `||` lets a test set it first).
+   - Other plain HTML on a static host: at the top of the script,
      `const LOFT_URL = window.LOFT_URL || "http://localhost:9100";` (the
      sandbox by default while it's being built; a test can set
      `window.LOFT_URL` first to use another port). Change it to
@@ -71,17 +79,60 @@ own tokens. Ask only this, once you've wired it in and it works:
    they hold something Loft doesn't (and say so to the person).
 4. **Credits.** Replace any credit balance with `loft.wallet()`'s
    `balance_tokens` ("tokens"), and any buy-credits button with a link to
-   `loft.buyTokensUrl`. Delete the app's own payment code for credits.
+   `loft.buyTokensUrl` (a new tab is fine). Read the balance again after each
+   run and when the page becomes visible again
+   (`document.addEventListener("visibilitychange", …)`), so tokens bought in
+   the other tab show. Delete the app's own payment code for credits.
 5. **Projects.** After sign-in, `loft.projects()`; let the person pick one
    and remember it (localStorage). Every generation goes into that project.
+   If the app has a "new project" action for something as big as a
+   production, client job or campaign (the place everything else lives),
+   make it `loft.createProject(name)`: it returns `{code, name}`. Smaller
+   groupings inside one (boards, albums, collections) are not projects: keep
+   them in the app, as lists of item codes (step 7), stored per project. Loft may
+   refuse it (not allowed to make projects, or the plan's limit): show the
+   message as it is.
 6. **Models.** Replace the app's model list with
    `loft.models(project, type)` (`type`: `text_to_image`, `image_to_image`,
    `text_to_video`, `image_to_video`). Never hard-code Loft model ids: pick
-   from the list, by its `default` flag or by name. Show `params` that have
-   `values` (aspect ratio, resolution, duration) as choices; leave the rest
-   at their defaults. Each model's `default` is a list of the types the
+   from the list, by its `default` flag or by name. Each of a model's
+   `params` is a setting with a `type`: `select` (one of `values`, with
+   `labels` to show for them), `number` (within `min`/`max` when given),
+   `text` or `boolean`, plus a `title`, `default` and sometimes a `note`. Show
+   the `select` ones (aspect ratio, resolution, duration) as choices; show
+   others only if the app needs them, and never those marked `advanced`
+   unless it has an advanced panel. Send only keys from `params`, only when
+   the person changed them; the rest keep their defaults. Loft checks every
+   run against the listing before anything is charged and refuses one that
+   doesn't fit with a message naming the key to fix ("seedream-5.0-pro:
+   aspect_ratio must be one of: ..."): while you build, read these, they
+   tell you what to change. If the app has one model list where some models need
+   an input file, ask `models()` for the type that matches what the person
+   gave: `text_to_image` with no file, `image_to_image` once they attach one
+   (`text_to_video` / `image_to_video` for video), and reload the list when
+   that changes. Each model's `default` is a list of the types the
    project uses it for when nothing is chosen (`["text_to_image"]`): preselect
    the model whose `default` includes the type you asked for.
+   **Prices.** Each model has a `price`: `{per, tokens, typical}` (`per`:
+   `"image"`, `"second"`, `"megapixel"` or `"run"`; `tokens` per unit;
+   `typical`, what one run costs at its default settings), or `null` when it
+   can't be priced ahead. Show it with `loft.priceText(price)` ("about 4
+   tokens an image"; empty for `null`: show nothing then). A run is charged
+   what it used, rounded up to 5 tokens; `typical` is that charge for one
+   run at the default settings, the number to show if a page says "per
+   image".
+
+   **A pricing page** shown before sign-in reads `loft.prices(type)`, which
+   needs no sign-in and lists Loft's whole catalogue. If the site names its
+   own lineup ("Kling", "Veo"), match each row to the catalogue by `family`
+   (Loft's family name: "Kling", "Seedream", "Nano Banana") or by `name`,
+   never by a hard-coded id; one family has several models, so show their
+   range ("from 12") or pick by `name`. A row with no match shows a dash,
+   never a typed number. The sandbox's `prices()` carries a copy of Loft's
+   real catalogue (names, families, prices) so you can build and test this;
+   its runnable models are the pretend Sandbox ones. Prices are Loft's,
+   without a site's fee: a site with a fee adds it (`price × (1 + fee /
+   100)`) if it shows prices.
 7. **Generate.** Replace each call to a model provider with:
 
    ```js
@@ -93,20 +144,39 @@ own tokens. Ask only this, once you've wired it in and it works:
    ```
 
    **Starting from an earlier result** (animate a frame, edit an image):
-   pass its item code, the `code` from `wait`. For `image_to_video`:
-   `start_image_code: code` (and `end_image_code` for a last frame); for
-   `image_to_image`: `input_item_codes: [code]`. A model's `inputs` says what
-   it needs ("start frame (required)"). Images people upload from their own
-   computer can't be sent yet; say so to the person if the app needs that.
+   pass its item code, the `code` from `wait`. Models differ in where an
+   image goes (a start frame, a reference image, the image to edit), so
+   don't choose the key yourself: for one image, spread
+   `loft.imageInput(model, code)` into the `generate` options and it picks
+   the key that model needs. For a second image in a given role (an end
+   frame), add `loft.imageInput(model, code2, "end_frame")`, and offer that
+   field only when `loft.hasSlot(model, "end_frame")`. Behind both are the
+   model's `slots`: each names its `role`, the `param` to set (a `_codes`
+   param takes a list, a `_code` one a single code), whether it is
+   `required`, and its `max`. `inputs` says the same in words, for the
+   person. `addFiles` returns its items in the order the files were given.
+
+   **Starting from the person's own file** (a reference image, a photo to
+   animate): `const [ref] = await loft.addFiles(project, input.files)`, then
+   pass `ref.code` the same way. The file is kept in their Loft project, in
+   the site's own asset, and what is made from it records that it was.
+   In `loft.items`, files the person added have no `model`; leave them out
+   of a gallery of results with `items.filter(i => i.model)` if the app
+   shows only what was made.
 
    **Keeping results.** `fileUrl` gives a link that works only until the page
-   closes. If the app saves results (a gallery, a board, history), save each
-   result's item `code` (and its project) instead of the link, and call
-   `fileUrl(code)` again when it shows them next time. The files stay in the
-   person's Loft project.
+   closes. For a history or gallery of what the site made, don't keep your
+   own list: `loft.items(project)` gives everything this site made or added
+   in the project, newest first, each with its `kind`, and `prompt` and
+   `model` for generations; show each through `fileUrl(code)`. Paginate with
+   `{limit, offset}`; `{kind: "video"}` filters. If the app arranges results
+   itself (a board), save the item `code`s, never the links. The files stay
+   in the person's Loft project.
 
    Remove the provider's SDK and API key from the app (and from its server
-   and `.env`, if it had them only for this). Remove any polling, webhooks or
+   and `.env`, if it had them only for this). If the key was ever committed,
+   it is still in the git history: tell the person to revoke it with the
+   provider. Remove any polling, webhooks or
    storage the app had for results: `wait` and `fileUrl` replace them. If the
    app has a server whose only Loft-related job was proxying the model,
    delete that route and keep the server for serving the pages.
@@ -118,7 +188,9 @@ own tokens. Ask only this, once you've wired it in and it works:
 
 Follow [`website/index.html`](website/index.html): the whole pattern on one
 page (sign-in, balance and Add tokens, project remembered, models with their
-default and settings, generate, errors). Websites have no monthly limit of
+default and settings, generate, errors). The calls it doesn't use
+(`createProject`, `prices`, `addFiles`, `items`) are described at the top of
+`loft.js`. Websites have no monthly limit of
 their own; only a fee, if the site has one, counts against the limit the
 organization sets for it.
 
@@ -146,8 +218,22 @@ can script (Playwright, or whatever you have), or open it and click. Check:
 - [ ] The app's add-tokens link opens `loft.buyTokensUrl` (in the sandbox a
       pretend top-up page: click **Add 1,000 tokens**; back on the app, the
       balance shows the new total).
-- [ ] If the app keeps results: reload → they're still there (shown again
-      from their item codes).
+- [ ] If the app keeps results: reload → they're still there (from
+      `loft.items`, or from the item codes it saved).
+- [ ] If the app takes the person's files: add one → change it with
+      **Sandbox Edit** (`image_to_image`, `input_item_codes`) or animate it
+      with **Sandbox Animate** (`image_to_video`, `start_image_code`); the
+      file and the result both show in `loft.items(project)`, and the run on
+      the sandbox page lists the file as its input.
+- [ ] If the app shows prices: they come from `loft.prices` / the model's
+      `price` (the sandbox's own models: 4 tokens an image, charged 5; 6 an
+      edit, charged 10; 4 a second of video, 8 at 1080p). A pricing page
+      that names real models finds them in the sandbox's `prices()` too.
+- [ ] If the app offers an end frame: **Sandbox Animate** takes one
+      (`end_image_code`); the field shows only for models that have that
+      slot.
+- [ ] If the app starts projects: a new one appears in `loft.projects()` and
+      on the sandbox page; a name containing "fail" shows Loft's refusal.
 - [ ] A prompt containing "fail" → Loft's message shown, the tokens returned.
 - [ ] `POST http://localhost:9100/settings` with `wallet=1` (form-encoded;
       it changes only what you send) → the next generation shows "Not enough

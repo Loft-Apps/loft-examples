@@ -35,12 +35,21 @@ studio's owner:
 
 Point the page at it: `Loft.init({ name, server: "http://localhost:9100" })`
 ([clients/browser](../clients/browser/)). It registers itself, signs in, and
-can list projects and models, generate, wait and fetch the result, with the
-same replies and refusals as Loft. The generations are pretend: **Sandbox
-Image** and **Sandbox Video** (and **Sandbox Animate**, image-to-video from a
-`start_image_code`) finish after a few seconds with a sample still or clip,
-priced like real ones (4 tokens an image, 20 a clip). A prompt containing "fail" fails, and
-its tokens come back. **Website fee %** on the page adds a fee to sites that
+can list projects and models, start projects, add files, list a project's
+files, generate, wait and fetch the result, with the same replies and
+refusals as Loft. The generations are pretend: **Sandbox Image**, **Sandbox
+Edit** (image-to-image, `input_item_codes`), **Sandbox Video** and **Sandbox
+Animate** (image-to-video from a `start_image_code`, optionally to an
+`end_image_code`) finish after a few seconds with a sample still or clip,
+priced like real ones and rounded up to 5 tokens as Loft does (4 tokens an
+image, charged 5; 6 an edit, charged 10; 4 a second of video, 8 at 1080p).
+A prompt containing "fail" fails, and its tokens come back. A project name
+containing "fail" is refused, as Loft refuses someone who may not start one.
+
+The price list (`GET /api/v1/models`, `loft.prices()`) also carries a copy
+of Loft's real catalogue (`catalogue.json`, dated inside): real names,
+families and prices, for building a pricing page. Only the Sandbox models
+can be run here. **Website fee %** on the page adds a fee to sites that
 pass a `clientId` (any id, e.g. `vendor-test`), shown on the Allow page.
 **Sign everyone out** is what signing out of Loft does to a website.
 

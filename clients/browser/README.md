@@ -22,10 +22,11 @@ no build step. Copy the file next to your pages.
 ```
 
 What a site may do is fixed by Loft when the person clicks **Allow**: see their
-projects and files, and generate images and video with their organization's
-tokens. It can't change or delete anything. What it makes goes in the
-project's **Tools** library, in an asset named after the site, so the work and
-its cost show in Loft like any other generation.
+projects and files, generate images and video with their organization's
+tokens, add files (reference images) and start projects. It can't change or
+delete anything. What it makes or adds goes in the project's **Tools**
+library, in an asset named after the site, so the work, what it was made from
+and its cost show in Loft like any other generation.
 
 | Call | Returns |
 |---|---|
@@ -36,14 +37,31 @@ its cost show in Loft like any other generation.
 | `loft.me()` | `{login, display_name, email}` |
 | `loft.wallet()` | `{balance_tokens, spent_tokens}` |
 | `loft.projects()` | `[{code, name}]` |
-| `loft.models(project, type)` | `[{model, name, description, params, types, default, inputs}]`: `default` lists the types the project uses it for; `inputs` says what it needs ("start frame (required)") |
-| `loft.generate({project, model, prompt, params, start_image_code?, end_image_code?, input_item_codes?})` | `{queue_code}`. The codes are results made earlier (`items[].code` from `wait`): a start frame to animate, images to edit |
+| `loft.createProject(name, {description?})` | `{code, name}`; refused (403) for someone who may not make projects, or at the plan's limit |
+| `loft.models(project, type)` | `[{model, name, family, description, types, params, slots, price, default, inputs}]`: `params` the settings (`{key: {title, type, values, labels, default, min, max, note, advanced}}`, `type` one of `select`, `number`, `text`, `boolean`); `slots` the file inputs (`[{role, param, required, max}]`); `price` below; `default` the types the project uses it for; `inputs` the slots in words |
+| `loft.prices(type?)` | no sign-in: Loft's whole catalogue, `{models: [{model, name, family, description, types, price}], round_to}`, for a pricing page |
+| `loft.priceText(price)` | `"about 4 tokens an image"`; `""` for `null` |
+| `loft.addFiles(project, files, {note?, inputs?})` | uploads a FileList or File[]: `[{code, name, kind}]`, in the order given |
+| `loft.items(project, {app?, mine?, kind?, limit?, offset?})` | the project's files, newest first: `[{code, name, kind, status, created_on, created_by, prompt, model}]`; `app` (default true): only what this site made or added; files the person added have no `model` |
+| `loft.imageInput(model, code, role?)` | the `generate` options that put one image where the model takes it; `role` (`start_frame`, `end_frame`, `reference`) picks the slot |
+| `loft.hasSlot(model, role)` | whether the model takes that input |
+| `loft.generate({project, model, prompt, params, start_image_code?, end_image_code?, reference_image_codes?, input_item_codes?})` | `{queue_code}`. The codes are files made or added earlier. Loft checks the run against the listing first and refuses, naming the key to fix, a setting the model doesn't have, a value it doesn't take, an input it has no slot for, or a required input left empty |
 | `loft.wait(queue_code, onProgress?)` | `{status, items: [{code, name, kind}]}`: `kind` is `image`, `video` or `audio` |
 | `loft.fileUrl(item_code)` | a URL for `<img>`, `<video>` or `<audio>`, good until the page closes. To keep a result, save its item `code` and call `fileUrl` again next time |
 | `loft.onChange(fn)` | calls `fn()` when the person signs in or out: here, in another tab, or by signing out of Loft |
 
 When Loft says no (out of tokens, not allowed), calls throw a `LoftError`
 whose message is written for the person: show it as it is.
+
+**Prices.** `price` is `{per, tokens, typical, by_resolution?}` or `null`
+(can't be priced ahead). `per`: `"image"`, `"second"`, `"megapixel"` or
+`"run"`; `tokens`: per unit, may have a fraction; `typical`: what one run at
+the default settings is charged, after rounding up to `round_to` (5), so a
+4-token image is charged 5: show `typical` as "per image" if you want the
+number people are actually charged; `by_resolution`: `{"720p": 4, "1080p":
+8}`, tokens per unit at each resolution, when resolution sets the rate. The
+prices are Loft's, without a site's fee: a site with a fee adds it
+(`price × (1 + fee / 100)`, your fee as registered) if it shows prices.
 
 ## Charging a fee
 

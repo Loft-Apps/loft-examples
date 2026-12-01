@@ -82,6 +82,8 @@ def fresh_state():
         "fee_percent": 0,           # a website's fee (sites using a registered id)
         "codes": {}, "keys": {}, "refresh": {}, "clients": {}, "queue": {},
         "holds": {}, "references": {}, "picks": {}, "deliveries": [], "log": [],
+        "made_projects": [],        # projects a website started (POST /jobs)
+        "uploads": [],              # files a website added (POST /jobs/<job>/files)
     }
 
 
@@ -183,7 +185,7 @@ def status(key):
             "artist": "art_" + hashlib.sha256(("%s:sandbox-artist" % key["client"]).encode()).hexdigest()[:20],
             "wallet": int(STATE["wallet"]), "month_limit": STATE["month_limit"],
             "month_used": int(used), "month_left": max(0, int(STATE["month_limit"] - used)),
-            "projects": [p for p in PROJECTS if p["code"] in STATE["projects"]]}
+            "projects": [p for p in all_projects() if p["code"] in STATE["projects"]]}
 
 
 def reserve(key, body):
@@ -378,18 +380,34 @@ def deliver(key, code, form, files):
 # What clients/browser/loft.js calls. Models and prices are pretend; the rules
 # (projects, the wallet, the fee, refunds on failure) are Loft's.
 
+# price: what Loft's listing says (ai.generate.price_list): tokens per unit,
+# and typical, one run at the default settings.
 MODELS = [
     {"model": "sandbox-image", "name": "Sandbox Image", "types": ["text_to_image"], "tokens": 4,
+     "family": "Sandbox", "price": {"per": "image", "tokens": 4, "typical": 5},
      "description": "A pretend image model: returns a sample still.",
-     "params": {"aspect_ratio": {"title": "Aspect Ratio", "values": ["16:9", "1:1", "9:16"], "default": "16:9"}}},
+     "params": {"aspect_ratio": {"title": "Aspect Ratio", "type": "select", "values": ["16:9", "1:1", "9:16"], "default": "16:9"}}},
+    {"model": "sandbox-edit", "name": "Sandbox Edit", "types": ["image_to_image"], "tokens": 6,
+     "family": "Sandbox", "price": {"per": "image", "tokens": 6, "typical": 10},
+     "inputs": "images to change (required)", "edits": True,
+     "slots": [{"role": "reference", "param": "input_item_codes", "required": True, "max": None}],
+     "description": "A pretend image-editing model: changes the images in input_item_codes.",
+     "params": {"aspect_ratio": {"title": "Aspect Ratio", "type": "select", "values": ["16:9", "1:1", "9:16"], "default": "16:9"}}},
     {"model": "sandbox-video", "name": "Sandbox Video", "types": ["text_to_video"], "tokens": 20,
+     "family": "Sandbox",
+     "price": {"per": "second", "tokens": 4, "typical": 20, "by_resolution": {"720p": 4, "1080p": 8}},
      "description": "A pretend video model: returns a short sample clip.",
-     "params": {"duration": {"title": "Duration", "values": [5, 10], "default": 5},
-                "aspect_ratio": {"title": "Aspect Ratio", "values": ["16:9", "9:16"], "default": "16:9"}}},
+     "params": {"duration": {"title": "Duration", "type": "select", "values": [5, 10], "default": 5},
+                "resolution": {"title": "Resolution", "type": "select", "values": ["720p", "1080p"], "default": "720p"},
+                "aspect_ratio": {"title": "Aspect Ratio", "type": "select", "values": ["16:9", "9:16"], "default": "16:9"}}},
     {"model": "sandbox-animate", "name": "Sandbox Animate", "types": ["image_to_video"], "tokens": 20,
-     "inputs": "start frame (required)", "starts_from": True,
-     "description": "A pretend image-to-video model: animates a start frame (start_image_code).",
-     "params": {"duration": {"title": "Duration", "values": [5, 10], "default": 5}}},
+     "family": "Sandbox", "price": {"per": "second", "tokens": 4, "typical": 20},
+     "inputs": "start frame (required), end frame", "starts_from": True,
+     "slots": [{"role": "start_frame", "param": "start_image_code", "required": True, "max": 1},
+               {"role": "end_frame", "param": "end_image_code", "required": False, "max": 1}],
+     "description": "A pretend image-to-video model: animates from a start frame (start_image_code), "
+                    "optionally to an end frame (end_image_code).",
+     "params": {"duration": {"title": "Duration", "type": "select", "values": [5, 10], "default": 5}}},
 ]
 RESULTS = {"image": "lamp-room.jpg", "video": "lamp-room-push-in.mp4"}   # what pretend generations make
 
@@ -406,18 +424,121 @@ def fee_percent(client):
     return 0 if client in STATE["clients"] else STATE["fee_percent"]
 
 
+def all_projects():
+    return PROJECTS + STATE["made_projects"]
+
+
 def jobs():
-    return {"jobs": [p for p in PROJECTS if p["code"] in STATE["projects"]], "count": len(STATE["projects"])}
+    out = [p for p in all_projects() if p["code"] in STATE["projects"]]
+    return {"jobs": out, "count": len(out)}
+
+
+def create_project(body):
+    """POST /jobs. A name with "fail" in it is refused, as Loft refuses someone
+    who may not make projects (or whose plan has as many as it allows)."""
+    name = body.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise Refused(400, "Bad Request", "name is required")
+    if "fail" in name.lower():
+        raise Refused(403, "Forbidden", "You can't start projects in %s. Ask its owner." % ORG["name"])
+    code = "SANDBOX-%d" % (len(all_projects()) + 1)
+    job = {"code": code, "name": name.strip()}
+    if body.get("description"):
+        job["description"] = str(body["description"])
+    STATE["made_projects"].append(job)
+    STATE["projects"].append(code)
+    return job
+
+
+CATALOGUE = os.path.join(HERE, "catalogue.json")
+
+
+def public_models(kind):
+    """GET /api/v1/models: no sign-in, as a pricing page needs. Loft's real
+    catalogue as of catalogue.json's date (names, families and prices, to
+    build and test a pricing page against), then the sandbox's own pretend
+    models, the ones it can run. On Loft this list is live."""
+    real = []
+    if os.path.exists(CATALOGUE):
+        with open(CATALOGUE) as f:
+            real = json.load(f).get("models") or []
+    pretend = [{k: m.get(k) for k in ("model", "name", "family", "description", "types", "price")}
+               for m in MODELS]
+    out = [m for m in real + pretend if not kind or kind in m["types"]]
+    return {"models": out, "count": len(out), "unit": "tokens", "round_to": 5,
+            "rounding": "Each run is charged what it used, rounded up to 5 tokens."}
+
+
+def file_kind(name):
+    ext = name.rsplit(".", 1)[-1].lower()
+    return next((k for k, exts in KINDS.items() if exts and ext in exts), "file")
+
+
+def own_files(key):
+    """Everything this site made or added, newest first."""
+    made = [dict(i, prompt=q["prompt"], model=q["model"], client=q["client"])
+            for q in STATE["queue"].values() for i in q["items"]]
+    return sorted(made + STATE["uploads"], key=lambda i: i["created_on"], reverse=True)
+
+
+def add_files(key, job, form, files):
+    """POST /jobs/<job>/files: into this site's asset in the Tools library."""
+    check_project(key, job, "add files to")
+    if not files:
+        raise Refused(400, "Bad Request", "No files in the request")
+    raw = form.get("inputs", [])
+    inputs = [c.strip() for v in raw for c in v.split(",") if c.strip()]
+    for c in inputs:
+        item_file(key, c)
+    folder = os.path.join(DELIVERED, job, re.sub(r"[^A-Za-z0-9._-]+", "_", key["client"]))
+    os.makedirs(folder, exist_ok=True)
+    asset = "ASSET-" + hashlib.sha1(key["client"].encode()).hexdigest()[:6].upper()
+    items = []
+    for name, data in files:
+        name = os.path.basename(name) or "file"
+        path = os.path.join(folder, "%s_%s" % (secrets.token_hex(3), name))
+        with open(path, "wb") as out:
+            out.write(data)
+        item = {"code": "AIT-" + secrets.token_hex(4).upper(), "name": name, "path": path,
+                "project": job, "asset": key["client"], "asset_code": asset, "library": "Tools",
+                "status": "New", "client": key["client"], "inputs": inputs,
+                "note": ((form.get("note") or [""])[0]).strip()[:500],
+                "created_on": time.strftime("%Y-%m-%d %H:%M:%S")}
+        STATE["uploads"].insert(0, item)
+        items.append({"code": item["code"], "name": name, "kind": file_kind(name)})
+    return {"asset_code": asset, "items": items, "warnings": []}
+
+
+def list_items(key, job, q):
+    """GET /jobs/<job>/items: newest first. app=1: only this site's."""
+    check_project(key, job, "see")
+    kind = q.get("kind")
+    if kind and kind not in ("image", "video", "audio"):
+        raise Refused(400, "Bad Request", "kind must be one of: image, video, audio")
+    rows = [i for i in own_files(key) if i["project"] == job]
+    if q.get("app") in ("1", "true"):
+        rows = [i for i in rows if i["client"] == key["client"]]
+    if kind:
+        rows = [i for i in rows if file_kind(i["name"]) == kind]
+    limit = max(1, min(int(q.get("limit") or 50), 200))
+    offset = max(0, int(q.get("offset") or 0))
+    out = [{"code": i["code"], "name": i["name"], "kind": file_kind(i["name"]), "status": i["status"],
+            "asset_code": i.get("asset_code") or "ASSET-" + hashlib.sha1(i["client"].encode()).hexdigest()[:6].upper(),
+            "created_on": i["created_on"], "created_by": "sandbox-artist",
+            "prompt": i.get("prompt"), "model": i.get("model")}
+           for i in rows[offset:offset + limit]]
+    return {"job_code": job, "items": out, "count": len(out), "offset": offset, "limit": limit}
 
 
 def models(job, kind):
-    if job not in {p["code"] for p in PROJECTS}:
+    if job not in {p["code"] for p in all_projects()}:
         raise Refused(404, "not_found", "Job [%s] not found" % job)
-    out = [dict((k, v) for k, v in m.items() if k not in ("tokens", "starts_from"))
+    out = [dict((k, v) for k, v in m.items() if k not in ("tokens", "starts_from", "edits"))
            for m in MODELS if not kind or kind in m["types"]]
     for m in out:
         m["default"] = list(m["types"])
         m.setdefault("inputs", "")
+        m.setdefault("slots", [])
     return {"job_code": job, "models": out, "count": len(out)}
 
 
@@ -432,15 +553,53 @@ def generate(key, job, body):
     if model.get("starts_from"):
         start = body.get("start_image_code") or ""
         if not start:
-            raise Refused(400, "Bad Request", "%s needs a start frame: start_image_code, the code of an image "
-                          "made earlier (an item from /queue)" % model["name"])
+            raise Refused(400, "Bad Request", "%s needs a start frame: set start_image_code to an item code "
+                          "(the model's slots: see GET /jobs/%s/models)." % (model["model"], job))
         try:
             item_file(key, start)
         except Refused:
             raise Refused(403, "Forbidden", "Item [%s] isn't one you can use here" % start)
     elif not prompt:
         raise Refused(400, "Bad Request", "prompt is required")
-    tokens = model["tokens"] * (2 if (body.get("params") or {}).get("duration") == 10 else 1)
+    # As Loft: settings and required inputs are checked against the listing
+    # before anything is held, and refused in its terms.
+    params = body.get("params") or {}
+    if not isinstance(params, dict):
+        raise Refused(400, "Bad Request", "params must be an object of the model's settings")
+    for k, v in params.items():
+        spec = (model.get("params") or {}).get(k)
+        if v is None:
+            continue
+        if not spec:
+            raise Refused(400, "Bad Request", "%s has no setting [%s]. Its settings: %s (see GET /jobs/%s/models). "
+                          "Files go in the keys its slots name, not in params."
+                          % (model["model"], k, ", ".join(sorted(model.get("params") or {})) or "none", job))
+        if spec.get("values") and not any(v == x or str(v) == str(x) for x in spec["values"]):
+            raise Refused(400, "Bad Request", "%s: %s must be one of: %s (see GET /jobs/%s/models)"
+                          % (model["model"], k, ", ".join(json.dumps(x) for x in spec["values"]), job))
+    has = {sl["param"] for sl in model.get("slots") or []}
+    for k in ("start_image_code", "end_image_code", "reference_image_codes", "input_item_codes"):
+        if has and body.get(k) and k not in has:
+            raise Refused(400, "Bad Request", "%s takes no %s (its slots: %s; see GET /jobs/%s/models)."
+                          % (model["model"], k, ", ".join(sorted(has)) or "none", job))
+    inputs = list(body.get("input_item_codes") or [])
+    if model.get("edits") and not inputs:
+        raise Refused(400, "Bad Request", "%s needs at least one reference image: set input_item_codes to a "
+                      "list of item codes (the model's slots: see GET /jobs/%s/models)." % (model["model"], job))
+    for c in inputs:
+        try:
+            item_file(key, c)
+        except Refused:
+            raise Refused(403, "Forbidden", "Item [%s] isn't one you can use here" % c)
+    if body.get("end_image_code"):
+        try:
+            item_file(key, body["end_image_code"])
+        except Refused:
+            raise Refused(403, "Forbidden", "Item [%s] isn't one you can use here" % body["end_image_code"])
+    made_from = inputs + [c for c in (body.get("start_image_code"), body.get("end_image_code")) if c]
+    p = body.get("params") or {}
+    tokens = model["tokens"] * (2 if str(p.get("duration")) == "10" else 1) * (2 if p.get("resolution") == "1080p" else 1)
+    tokens = -(-tokens // 5) * 5            # as Loft: a run is rounded up to 5 tokens
     fee = -(-tokens * fee_percent(key["client"]) // 100)
     if tokens + fee > available():
         raise Refused(400, "Bad Request", "Not enough tokens (this needs %d, you have %d). Add tokens to continue."
@@ -454,6 +613,7 @@ def generate(key, job, body):
     kind = "video" if any(t.endswith("_to_video") for t in model["types"]) else "image"
     STATE["queue"][code] = {"code": code, "client": key["client"], "project": job, "model": model["model"],
                             "prompt": prompt, "hold": hold, "status": "pending", "items": [], "kind": kind,
+                            "inputs": made_from,
                             "ready_at": time.time() + (6 if kind == "video" else 3)}
     return {"asset_code": "ASSET-" + hashlib.sha1(key["client"].encode()).hexdigest()[:6].upper(),
             "queue_code": code, "status": "pending", "model": model["model"]}
@@ -475,12 +635,13 @@ def queue_status(key, code):
             result = RESULTS[q["kind"]]
             item = {"code": "AIT-" + secrets.token_hex(4).upper(), "name": "%s_%s" % (code.lower(), result),
                     "path": os.path.join(SAMPLES, result), "project": q["project"], "version": 1,
-                    "asset": q["client"], "library": "Tools", "status": "New"}
+                    "asset": q["client"], "library": "Tools", "status": "New",
+                    "created_on": time.strftime("%Y-%m-%d %H:%M:%S")}
             q["status"], q["items"] = "complete", [item]
             hold["status"], hold["captured"] = "captured", hold["amount"]
             STATE["wallet"] -= hold["amount"]
             STATE["deliveries"].insert(0, {"at": time.strftime("%H:%M:%S"), "client": q["client"],
-                                           "project": q["project"], "files": [item], "inputs": [],
+                                           "project": q["project"], "files": [item], "inputs": q.get("inputs", []),
                                            "note": "Generated: %s" % q["prompt"][:80],
                                            "asset_code": "ASSET-" + hashlib.sha1(q["client"].encode()).hexdigest()[:6].upper()})
             log("generate", "%s: %s finished, charged %d" % (q["client"], code, hold["amount"]))
@@ -493,6 +654,9 @@ def item_file(key, code):
         for i in q["items"]:
             if i["code"] == code and q["client"] == key["client"]:
                 return i
+    for i in STATE["uploads"]:
+        if i["code"] == code and i["client"] == key["client"]:
+            return i
     raise Refused(404, "not_found", "Item [%s] not found" % code)
 
 
@@ -614,7 +778,7 @@ def dashboard(handler):
                 "<button class='quiet' formaction='/reset'>Reset everything</button></form>") % (
         STATE["wallet"], STATE["month_limit"], STATE["run_limit"], STATE["fee_percent"], checked(STATE["paused"]),
         "".join("<label><input type='checkbox' name='project' value='%s'%s> %s</label>"
-                % (e(p["code"]), checked(p["code"] in STATE["projects"]), e(p["name"])) for p in PROJECTS))
+                % (e(p["code"]), checked(p["code"] in STATE["projects"]), e(p["name"])) for p in all_projects()))
 
     holds = sorted(STATE["holds"].values(), key=lambda h: h["at"], reverse=True)
     rows = "".join("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%d</td><td>%s</td><td>%s</td></tr>" % (
@@ -625,7 +789,7 @@ def dashboard(handler):
            "<th>Reserved</th><th>Result</th><th>Project</th></tr>%s</table></div>" % (
                rows or "<tr><td colspan=7 class='dim'>No runs yet.</td></tr>")
 
-    names = {p["code"]: p["name"] for p in PROJECTS}
+    names = {p["code"]: p["name"] for p in all_projects()}
     deliveries = "".join(
         "<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
             e(d["at"]), e(d["client"]), e(names.get(d["project"], d["project"])),
@@ -685,7 +849,7 @@ def pick_page(p):
     cards = "".join("<label><input type='%s' name='item' value='%s'%s> %s<div>%s</div><div class='dim'>%s › v%s</div></label>" % (
         kind, e(t["code"]), " checked" if i == 0 and kind == "radio" else "", thumb(t), e(t["name"]),
         e(t["library"]), t["version"]) for i, t in enumerate(takes)) or "<p class='dim'>Nothing published of that kind.</p>"
-    name = next(x["name"] for x in PROJECTS if x["code"] == p["project"])
+    name = next(x["name"] for x in all_projects() if x["code"] == p["project"])
     return page("""<h2 style='font-size:20px;color:#e6e7ea'>Pick for %s</h2>
 <p class='dim'>From <b>%s</b>'s published takes. %s gets only what you send, for a day.</p>
 <form method='post'><div class='thumbs'>%s</div><p><button name='decision' value='send'>Send to %s</button>
@@ -821,6 +985,19 @@ class Handler(BaseHTTPRequestHandler):
                                    "billing_mode": "credits"})
         if method == "GET" and sub in ("/jobs", "/projects"):
             return self.send(200, jobs())
+        if method == "POST" and sub in ("/jobs", "/projects"):
+            out = create_project(self.json_body(raw))
+            log("project", "%s started project %s (%s)" % (name, out["name"], out["code"]))
+            return self.send(201, out)
+        m = re.match(r"^/(?:jobs|projects)/([^/]+)/items$", sub)
+        if method == "GET" and m:
+            return self.send(200, list_items(key, m.group(1), q))
+        m = re.match(r"^/(?:jobs|projects)/([^/]+)/files$", sub)
+        if method == "POST" and m:
+            fields, files = self.multipart(raw)
+            out = add_files(key, m.group(1), fields, files)
+            log("files", "%s added %s to %s" % (name, ", ".join(i["name"] for i in out["items"]), m.group(1)))
+            return self.send(201, out)
         m = re.match(r"^/(?:jobs|projects)/([^/]+)/models$", sub)
         if method == "GET" and m:
             return self.send(200, models(m.group(1), q.get("type")))
@@ -876,6 +1053,8 @@ class Handler(BaseHTTPRequestHandler):
     def web(self, method, path, q, raw):
         if path == "/" and method == "GET":
             return self.html(dashboard(self))
+        if path == "/api/v1/models" and method == "GET":
+            return self.send(200, public_models(q.get("type")))
         if path == "/.well-known/oauth-authorization-server":
             b = self.base()
             return self.send(200, {"issuer": b, "authorization_endpoint": b + "/oauth/authorize",
@@ -989,7 +1168,7 @@ class Handler(BaseHTTPRequestHandler):
             if whole or "paused" in form:
                 STATE["paused"] = "paused" in form and (form["paused"][0] or "on") not in ("0", "false", "off")
             if whole or "project" in form:
-                STATE["projects"] = [p for p in form.get("project", []) if p in {x["code"] for x in PROJECTS}]
+                STATE["projects"] = [p for p in form.get("project", []) if p in {x["code"] for x in all_projects()}]
             log("settings", "wallet %d, monthly limit %d, run cap %d%s" % (
                 STATE["wallet"], STATE["month_limit"], STATE["run_limit"], ", paused" if STATE["paused"] else ""))
             return self.redirect("/")

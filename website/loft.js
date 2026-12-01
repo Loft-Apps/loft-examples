@@ -1,4 +1,6 @@
 // Loft as the whole backend of a website. Copy this file.
+// Version 2026-12-01 (also Loft.version). Never edit it in place: to update,
+// replace the whole file with the latest from loft-examples.
 //
 // For a site with no server of its own: plain HTML pages on any static host.
 // People sign in with Loft, generate images and video with their Loft tokens,
@@ -12,8 +14,10 @@
 //     </script>
 //
 // What a site may do is decided by Loft when the person clicks Allow: see their
-// projects and files, and generate. Nothing it could change or delete. The key
-// is kept in this browser (localStorage) and refreshes itself.
+// projects and files, generate, add files (reference images) and start
+// projects. Nothing it could change or delete. What it makes or adds goes in
+// the project's Tools library, in an asset named after the site, with how it
+// was made. The key is kept in this browser (localStorage) and refreshes itself.
 //
 // Loft.init(options)
 //     name       your site's name: people see it on Loft's Allow page, and
@@ -40,12 +44,60 @@
 // await loft.me()                    {login, display_name, email}
 // await loft.wallet()                {balance_tokens, spent_tokens}
 // await loft.projects()              [{code, name}]
+// await loft.createProject(name, {description})
+//                                    starts a project: {code, name}. Refused
+//                                    (LoftError, status 403) for someone not
+//                                    allowed to make projects, or whose plan
+//                                    has as many as it allows
 // await loft.models(project, type)   [{model, name, description, params, types,
-//                                    default, inputs}]  type: "text_to_image",
+//                                    default, inputs, price}]  type: "text_to_image",
 //                                    "image_to_image", "text_to_video",
 //                                    "image_to_video". default: the types the
 //                                    project uses it for; inputs: what it needs
-//                                    ("start frame (required)")
+//                                    ("start frame (required)"); slots: the
+//                                    same for code, [{role, param, required,
+//                                    max}]; price: below
+// loft.imageInput(model, code, role)
+//                                    the generate options that give a model
+//                                    one image: {start_image_code: code},
+//                                    {reference_image_codes: [code]} or
+//                                    {input_item_codes: [code]}, whichever
+//                                    that model needs ({} if it takes none).
+//                                    loft.generate(Object.assign({project,
+//                                    model: m.model, prompt}, loft.imageInput(m, code)))
+//                                    role ("start_frame", "end_frame",
+//                                    "reference"): put it in that slot instead,
+//                                    {} if the model has none; merge one call
+//                                    per image for several
+// loft.hasSlot(model, role)          true if the model takes that input (to
+//                                    show an "end frame" field only when it does)
+// await loft.prices(type)            no sign-in needed: Loft's catalogue with
+//                                    prices, for a pricing page. {models: [{model,
+//                                    name, description, types, price}], rounding}
+//                                    price: {per: "image"|"second"|"megapixel"|"run",
+//                                    tokens (per unit), typical (tokens for one
+//                                    run at default settings), by_resolution
+//                                    (only where resolution sets the rate)}, or
+//                                    null when it can't be priced ahead
+// loft.priceText(price)              a price in words, for showing as it is:
+//                                    "about 4 tokens an image", "about 4 tokens
+//                                    a second (20 at the default settings)";
+//                                    "" for null (show nothing)
+// await loft.addFiles(project, files, {note, inputs})
+//                                    uploads files (a FileList or File[], e.g.
+//                                    from <input type=file>) into the project:
+//                                    [{code, name, kind}]. Pass a code as
+//                                    start_image_code / input_item_codes to
+//                                    generate from it
+// await loft.items(project, {app, mine, kind, limit, offset})
+//                                    the project's files, newest first:
+//                                    [{code, name, kind, status, created_on,
+//                                    created_by, prompt, model}]. app (default
+//                                    true): only what this site made or added;
+//                                    false: everything in the project the
+//                                    person can see. mine: only theirs. kind:
+//                                    "image", "video" or "audio". prompt and
+//                                    model are set for generations
 // await loft.generate({project, model, prompt, params,
 //                      start_image_code, end_image_code, input_item_codes})
 //                                    starts a run: {queue_code}. The codes are
@@ -60,6 +112,8 @@
 //
 // When Loft says no (out of tokens, not allowed, a bad prompt) these throw a
 // LoftError whose message is written for the person: show it as it is.
+// A key from before the site could add files or start projects is refused
+// those with a message asking the person to sign in again.
 
 (function () {
   "use strict";
@@ -304,10 +358,11 @@
     var self = this;
     if (!this.signedIn) return Promise.reject(LoftError("Sign in with Loft first", 401));
     var headers = { Authorization: "Bearer " + this.session.access_token };
-    if (body !== undefined) headers["Content-Type"] = "application/json";
+    var form = typeof FormData !== "undefined" && body instanceof FormData;
+    if (body !== undefined && !form) headers["Content-Type"] = "application/json";
     return fetch(this.session.api_base + path, {
       method: method, headers: headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined || form ? body : JSON.stringify(body),
     }).then(function (r) {
       if (r.status === 401 && !retried) {
         return self._token({
@@ -319,7 +374,11 @@
       }
       if (r.ok) return raw ? r.blob() : r.json();
       return r.json().catch(function () { return {}; }).then(function (e) {
-        throw LoftError(e.message || e.error || "Loft is unavailable right now. Try again shortly.", r.status);
+        var message = e.message || e.error || "Loft is unavailable right now. Try again shortly.";
+        if (r.status === 403 && /not issued with the/.test(message)) {
+          message = "Sign out and sign in again to let " + self.name + " do this.";
+        }
+        throw LoftError(message, r.status);
       });
     }, function () {
       throw LoftError("Loft is unavailable right now. Try again shortly.");
@@ -338,6 +397,74 @@
     return this._call("GET", "/jobs").then(function (r) {
       return (r.jobs || []).map(function (j) { return { code: j.code, name: j.name || j.code }; });
     });
+  };
+
+  Client.prototype.createProject = function (name, options) {
+    var body = { name: name };
+    if (options && options.description) body.description = options.description;
+    return this._call("POST", "/jobs", body).then(function (j) {
+      return { code: j.code, name: j.name || j.code };
+    });
+  };
+
+  // The slot one image goes in: the role asked for, else the first the model
+  // requires, else its first.
+  Client.prototype.imageInput = function (model, code, role) {
+    var slots = ((model && model.slots) || []).filter(function (s) { return s.param; });
+    var slot = role
+      ? slots.filter(function (s) { return s.role === role; })[0]
+      : slots.filter(function (s) { return s.required; })[0] || slots[0];
+    var out = {};
+    if (!slot) return out;
+    out[slot.param] = /_codes$/.test(slot.param) ? [code] : code;
+    return out;
+  };
+
+  Client.prototype.hasSlot = function (model, role) {
+    return ((model && model.slots) || []).some(function (s) { return s.role === role && s.param; });
+  };
+
+  var PER = { image: "an image", second: "a second", megapixel: "a megapixel", run: "a run" };
+
+  Client.prototype.priceText = function (price) {
+    if (!price) return "";
+    var n = function (x) { return Number(x).toLocaleString(); };
+    var text = "about " + n(price.tokens) + " tokens " + (PER[price.per] || "a run");
+    if ((price.per === "second" || price.per === "megapixel") && price.typical) {
+      text += " (" + n(price.typical) + " at the default settings)";
+    }
+    return text;
+  };
+
+  // Needs no sign-in: what a pricing page shows before anyone has an account.
+  Client.prototype.prices = function (type) {
+    var q = type ? "?type=" + encodeURIComponent(type) : "";
+    return fetch(this.server + "/api/v1/models" + q).then(function (r) {
+      if (!r.ok) throw LoftError("Loft's prices are unavailable right now. Try again shortly.", r.status);
+      return r.json();
+    }, function () {
+      throw LoftError("Loft is unavailable right now. Try again shortly.");
+    });
+  };
+
+  Client.prototype.addFiles = function (project, files, options) {
+    var o = options || {};
+    var form = new FormData();
+    Array.prototype.forEach.call(files || [], function (f) { form.append("files", f, f.name); });
+    if (o.note) form.append("note", o.note);
+    if (o.inputs && o.inputs.length) form.append("inputs", o.inputs.join(","));
+    return this._call("POST", "/jobs/" + encodeURIComponent(project) + "/files", form)
+      .then(function (r) { return r.items || []; });
+  };
+
+  Client.prototype.items = function (project, options) {
+    var o = options || {};
+    var q = new URLSearchParams();
+    if (o.app !== false) q.set("app", "1");
+    if (o.mine) q.set("mine", "1");
+    ["kind", "limit", "offset"].forEach(function (k) { if (o[k] != null) q.set(k, o[k]); });
+    return this._call("GET", "/jobs/" + encodeURIComponent(project) + "/items?" + q)
+      .then(function (r) { return r.items || []; });
   };
 
   Client.prototype.models = function (project, type) {
@@ -386,6 +513,7 @@
   };
 
   window.Loft = {
+    version: "2026-12-01",
     init: function (options) { return new Client(options); },
     LoftError: LoftError,
   };
