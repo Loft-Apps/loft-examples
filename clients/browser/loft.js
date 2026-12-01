@@ -1,0 +1,335 @@
+// Loft as the whole backend of a website. Copy this file.
+//
+// For a site with no server of its own: plain HTML pages on any static host.
+// People sign in with Loft, generate images and video with their Loft tokens,
+// and what they make is kept in their Loft project. The site writes no
+// accounts, billing, storage or job queue.
+//
+//     <script src="loft.js"></script>
+//     <script>
+//       const loft = Loft.init({ name: "My Site" });
+//       loft.ready().then(() => { ... });
+//     </script>
+//
+// What a site may do is decided by Loft when the person clicks Allow: see their
+// projects and files, and generate. Nothing it could change or delete. The key
+// is kept in this browser (localStorage) and refreshes itself.
+//
+// Loft.init(options)
+//     name       your site's name: people see it on Loft's Allow page, and
+//                its results go in an asset of that name (required)
+//     server     Loft's address (default https://app.loftapps.com)
+//     redirect   where Loft sends people back after Allow (default: the page
+//                that called signIn). It must be https, or http on localhost.
+//
+// loft.ready()                       finishes a sign-in if Loft just sent the
+//                                    person back here; call it on every page
+// loft.signedIn                      true once signed in
+// loft.signIn() / loft.signOut()
+// loft.organization                  {code, name}
+// loft.buyTokensUrl                  Loft's page for buying more tokens
+// await loft.me()                    {login, display_name, email}
+// await loft.wallet()                {balance_tokens, spent_tokens}
+// await loft.projects()              [{code, name}]
+// await loft.models(project, type)   [{model, name, description, params, types}]
+//                                    type: "text_to_image", "text_to_video" ...
+// await loft.generate({project, model, prompt, params})
+//                                    starts a run: {queue_code}
+// await loft.wait(queue_code)        until done: {status, items: [{code, name}]}
+// await loft.fileUrl(item_code)      a URL for <img src> or <video src>
+//
+// When Loft says no (out of tokens, not allowed, a bad prompt) these throw a
+// LoftError whose message is written for the person: show it as it is.
+
+(function () {
+  "use strict";
+
+  var DEFAULT_SERVER = "https://app.loftapps.com";
+
+  function LoftError(message, status) {
+    var e = new Error(message);
+    e.name = "LoftError";
+    e.status = status || 0;
+    return e;
+  }
+
+  function b64url(bytes) {
+    var s = "";
+    bytes = new Uint8Array(bytes);
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function random(n) {
+    var a = new Uint8Array(n);
+    crypto.getRandomValues(a);
+    return b64url(a);
+  }
+
+  // The PKCE challenge. Browsers only offer crypto.subtle on https and
+  // localhost, so a page tried over http on a local network address uses the
+  // small SHA-256 below instead.
+  function sha256(text) {
+    var bytes = new TextEncoder().encode(text);
+    if (window.crypto && crypto.subtle) return crypto.subtle.digest("SHA-256", bytes).then(b64url);
+    return Promise.resolve(b64url(sha256Bytes(bytes)));
+  }
+
+  function sha256Bytes(msg) {
+    var K = [], H = [1779033703, 3144134277, 1013904242, 2773480762, 1359893119, 2600822924, 528734635, 1541459225];
+    for (var c = 2, n = 0; n < 64; c++) {
+      for (var d = 2, prime = true; d * d <= c; d++) if (c % d === 0) { prime = false; break; }
+      if (prime) K[n++] = (Math.pow(c, 1 / 3) % 1) * 4294967296 | 0;
+    }
+    var len = msg.length, total = ((len + 9 + 63) >> 6) << 6, m = new Uint8Array(total);
+    m.set(msg);
+    m[len] = 0x80;
+    var bits = len * 8;
+    m[total - 4] = bits >>> 24; m[total - 3] = bits >>> 16; m[total - 2] = bits >>> 8; m[total - 1] = bits;
+    var w = new Array(64);
+    for (var off = 0; off < total; off += 64) {
+      for (var i = 0; i < 16; i++) {
+        w[i] = (m[off + 4 * i] << 24) | (m[off + 4 * i + 1] << 16) | (m[off + 4 * i + 2] << 8) | m[off + 4 * i + 3];
+      }
+      for (i = 16; i < 64; i++) {
+        var a = w[i - 15], b = w[i - 2];
+        var s0 = ((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3);
+        var s1 = ((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      }
+      var h = H.slice();
+      for (i = 0; i < 64; i++) {
+        var e = h[4], x = h[0];
+        var t1 = (h[7] + (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) +
+          ((e & h[5]) ^ (~e & h[6])) + K[i] + w[i]) | 0;
+        var t2 = ((((x >>> 2) | (x << 30)) ^ ((x >>> 13) | (x << 19)) ^ ((x >>> 22) | (x << 10))) +
+          ((x & h[1]) ^ (x & h[2]) ^ (h[1] & h[2]))) | 0;
+        h = [(t1 + t2) | 0, x, h[1], h[2], (h[3] + t1) | 0, e, h[5], h[6]];
+      }
+      for (i = 0; i < 8; i++) H[i] = (H[i] + h[i]) | 0;
+    }
+    var out = new Uint8Array(32);
+    for (i = 0; i < 8; i++) {
+      out[4 * i] = H[i] >>> 24; out[4 * i + 1] = H[i] >>> 16; out[4 * i + 2] = H[i] >>> 8; out[4 * i + 3] = H[i];
+    }
+    return out;
+  }
+
+  function hereWithoutQuery() {
+    return location.origin + location.pathname;
+  }
+
+  function Client(options) {
+    if (!options || !options.name) throw LoftError("Loft.init needs your site's name");
+    this.name = options.name;
+    this.server = (options.server || DEFAULT_SERVER).replace(/\/+$/, "");
+    this.redirect = options.redirect || null;
+    this.storeKey = "loft:" + this.server;
+    this._files = {};
+    this._load();
+  }
+
+  Client.prototype._load = function () {
+    try {
+      this.session = JSON.parse(localStorage.getItem(this.storeKey)) || null;
+    } catch (e) {
+      this.session = null;
+    }
+    this.signedIn = !!(this.session && this.session.access_token);
+    this.organization = this.session ? this.session.organization : null;
+    this.buyTokensUrl = this.session ? this.session.buy_tokens_url : null;
+  };
+
+  Client.prototype._save = function (session) {
+    if (session) localStorage.setItem(this.storeKey, JSON.stringify(session));
+    else localStorage.removeItem(this.storeKey);
+    this._load();
+  };
+
+  // ── Sign in with Loft ─────────────────────────────────────────────────────
+
+  // A site registers itself the first time; Loft signs the registration, so
+  // the client id can be kept and reused. One per return address.
+  Client.prototype._clientId = function (redirect) {
+    var key = "loft:client:" + this.server + ":" + redirect + ":" + this.name;
+    var known = localStorage.getItem(key);
+    if (known) return Promise.resolve(known);
+    return fetch(this.server + "/oauth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ client_name: this.name, redirect_uris: [redirect], scope: "website" }),
+    }).then(function (r) {
+      return r.json().then(function (body) {
+        if (!r.ok) throw LoftError(body.error_description || "Loft refused this site", r.status);
+        localStorage.setItem(key, body.client_id);
+        return body.client_id;
+      });
+    });
+  };
+
+  Client.prototype.signIn = function () {
+    var self = this;
+    var redirect = this.redirect || hereWithoutQuery();
+    var verifier = random(48);
+    var state = random(16);
+    return Promise.all([this._clientId(redirect), sha256(verifier)]).then(function (r) {
+      sessionStorage.setItem("loft:pending", JSON.stringify({
+        verifier: verifier, state: state, client_id: r[0], redirect: redirect,
+        back: location.href,
+      }));
+      location.href = self.server + "/oauth/authorize?" + new URLSearchParams({
+        response_type: "code", client_id: r[0], redirect_uri: redirect,
+        code_challenge: r[1], code_challenge_method: "S256", state: state,
+      });
+    });
+  };
+
+  Client.prototype.ready = function () {
+    var params = new URLSearchParams(location.search);
+    var pending = JSON.parse(sessionStorage.getItem("loft:pending") || "null");
+    if (!pending || params.get("state") !== pending.state) return Promise.resolve(this);
+    sessionStorage.removeItem("loft:pending");
+    var self = this;
+    // Back to where the person clicked Sign in: this page without Loft's
+    // query, or the page they started on if that was another one.
+    var clean = function () {
+      var back = pending.back && pending.back.indexOf(location.origin + "/") === 0 ? pending.back : null;
+      if (back && back.split(/[?#]/)[0] !== hereWithoutQuery()) location.replace(back);
+      else history.replaceState(null, "", back || hereWithoutQuery());
+    };
+    if (!params.get("code")) {
+      clean();
+      return Promise.resolve(this); // cancelled on Loft's Allow page
+    }
+    return this._token({
+      grant_type: "authorization_code", code: params.get("code"),
+      client_id: pending.client_id, redirect_uri: pending.redirect,
+      code_verifier: pending.verifier,
+    }, pending.client_id).then(function () {
+      clean();
+      return self;
+    });
+  };
+
+  Client.prototype._token = function (form, clientId) {
+    var self = this;
+    return fetch(this.server + "/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(form),
+    }).then(function (r) {
+      return r.json().then(function (body) {
+        if (!r.ok) {
+          self._save(null);
+          throw LoftError(body.error_description || "Please sign in with Loft again", 401);
+        }
+        body.client_id = clientId;
+        self._save(body);
+        return body;
+      });
+    });
+  };
+
+  Client.prototype.signOut = function () {
+    var s = this.session;
+    this._save(null);
+    if (s && s.refresh_token) {
+      return fetch(this.server + "/oauth/revoke", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ token: s.refresh_token }),
+      }).catch(function () {});
+    }
+    return Promise.resolve();
+  };
+
+  // ── Calls ─────────────────────────────────────────────────────────────────
+
+  // One call to the API, with a refresh and one retry when the key has lapsed.
+  Client.prototype._call = function (method, path, body, raw, retried) {
+    var self = this;
+    if (!this.signedIn) return Promise.reject(LoftError("Sign in with Loft first", 401));
+    var headers = { Authorization: "Bearer " + this.session.access_token };
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    return fetch(this.session.api_base + path, {
+      method: method, headers: headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }).then(function (r) {
+      if (r.status === 401 && !retried) {
+        return self._token({
+          grant_type: "refresh_token", refresh_token: self.session.refresh_token,
+          client_id: self.session.client_id,
+        }, self.session.client_id).then(function () {
+          return self._call(method, path, body, raw, true);
+        });
+      }
+      if (r.ok) return raw ? r.blob() : r.json();
+      return r.json().catch(function () { return {}; }).then(function (e) {
+        throw LoftError(e.message || e.error || "Loft is unavailable right now. Try again shortly.", r.status);
+      });
+    }, function () {
+      throw LoftError("Loft is unavailable right now. Try again shortly.");
+    });
+  };
+
+  Client.prototype.me = function () {
+    return this._call("GET", "/context").then(function (c) { return c.user; });
+  };
+
+  Client.prototype.wallet = function () {
+    return this._call("GET", "/wallet");
+  };
+
+  Client.prototype.projects = function () {
+    return this._call("GET", "/jobs").then(function (r) {
+      return (r.jobs || []).map(function (j) { return { code: j.code, name: j.name || j.code }; });
+    });
+  };
+
+  Client.prototype.models = function (project, type) {
+    var q = type ? "?type=" + encodeURIComponent(type) : "";
+    return this._call("GET", "/jobs/" + encodeURIComponent(project) + "/models" + q)
+      .then(function (r) { return r.models || []; });
+  };
+
+  Client.prototype.generate = function (options) {
+    var o = options || {};
+    var body = { model: o.model, prompt: o.prompt || "" };
+    ["params", "label", "input_item_codes", "start_image_code", "end_image_code",
+      "reference_image_codes"].forEach(function (k) { if (o[k] !== undefined) body[k] = o[k]; });
+    return this._call("POST", "/jobs/" + encodeURIComponent(o.project) + "/generate", body);
+  };
+
+  // Waits for a run: images take seconds, video a few minutes.
+  // onProgress(status) is called while it runs, if given.
+  Client.prototype.wait = function (queueCode, onProgress) {
+    var self = this;
+    var delay = 2000;
+    return new Promise(function (resolve, reject) {
+      (function poll() {
+        self._call("GET", "/queue/" + encodeURIComponent(queueCode)).then(function (q) {
+          if (q.status === "complete") return resolve(q);
+          if (q.status === "error") return reject(LoftError(q.error || "The run failed. Its tokens were returned."));
+          if (onProgress) onProgress(q.status);
+          setTimeout(poll, delay);
+          delay = Math.min(delay * 1.3, 10000);
+        }, reject);
+      })();
+    });
+  };
+
+  Client.prototype.fileUrl = function (itemCode) {
+    var self = this;
+    if (this._files[itemCode]) return Promise.resolve(this._files[itemCode]);
+    return this._call("GET", "/items/" + encodeURIComponent(itemCode) + "/file", undefined, true)
+      .then(function (blob) {
+        self._files[itemCode] = URL.createObjectURL(blob);
+        return self._files[itemCode];
+      });
+  };
+
+  window.Loft = {
+    init: function (options) { return new Client(options); },
+    LoftError: LoftError,
+  };
+})();
