@@ -33,6 +33,8 @@ and its cost show in Loft like any other generation.
 | `Loft.init({ name, server?, redirect?, clientId? })` | the client. `redirect` defaults to the page that calls `signIn`; it must be https, or http on localhost. `clientId`: your registered id, for a site with a fee |
 | `loft.ready()` | finishes a sign-in when Loft sends the person back; call it on every page |
 | `loft.signedIn`, `loft.organization`, `loft.buyTokensUrl`, `loft.feePercent` | state after sign-in |
+| `loft.packs()` | no sign-in: the token packs people can buy, `[{code, name, tokens, price: {amount_cents, currency}}]` |
+| `loft.buy(pack?)` | goes to Loft's payment page for that pack (none: the person picks), for their organization; Loft takes the payment and sends them back to this page. `loft.buyUrl(pack?, returnTo?)` is the address, for a link |
 | `loft.signIn()`, `loft.signOut()` | |
 | `loft.me()` | `{login, display_name, email}` |
 | `loft.wallet()` | `{balance_tokens, spent_tokens}` |

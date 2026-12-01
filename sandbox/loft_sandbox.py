@@ -460,6 +460,55 @@ def create_project(body):
 CATALOGUE = os.path.join(HERE, "catalogue.json")
 
 
+# Loft's token packs, as on GET /api/v1/packs (prices are Loft's: they may change).
+PACKS = [
+    {"code": "tokens_2k", "name": "2,000 tokens", "tokens": 2000, "price": {"amount_cents": 2500, "currency": "usd"}},
+    {"code": "tokens_5k", "name": "5,000 tokens", "tokens": 5000, "price": {"amount_cents": 5500, "currency": "usd"}},
+    {"code": "tokens_15k", "name": "15,000 tokens", "tokens": 15000, "price": {"amount_cents": 14900, "currency": "usd"}},
+]
+
+
+def buy_return(client, url):
+    """The page to send the person back to after buying, or None: only a page
+    on the website that sent them (same origin as one of its addresses), as on
+    Loft. A client id the sandbox didn't register (a "vendor-..." id) may come
+    back to localhost."""
+    if not url:
+        return None
+    want = urllib.parse.urlparse(url)
+    known = STATE["clients"].get(client)
+    if known:
+        ok = any(urllib.parse.urlparse(u)[:2] == want[:2] for u in known.get("redirect_uris") or [])
+    else:
+        ok = bool(client) and want.hostname in ("localhost", "127.0.0.1")
+    return url if ok else None
+
+
+def buy_page(q, bought=None):
+    e = html.escape
+    back = buy_return(q.get("client_id"), q.get("return"))
+    site = (STATE["clients"].get(q.get("client_id")) or {}).get("name") or "the website"
+    if bought:
+        go = "<script>setTimeout(function(){location.href=%s}, 1500)</script>" % json.dumps(back) if back else ""
+        return page("<div class='center card'><h2 style='margin-top:0;color:#e6e7ea;font-size:20px'>Thank you</h2>"
+                    "<p>%s added (pretend: no money). Wallet: <b>%s</b> tokens.</p>%s%s</div>" % (
+                        e(bought["name"]), format(STATE["wallet"], ","),
+                        "<p><a href='%s'>Back to %s</a></p>" % (e(back), e(site)) if back else "", go), "Tokens bought")
+    chosen = q.get("pack") if q.get("pack") in [p["code"] for p in PACKS] else PACKS[0]["code"]
+    packs = "".join("<label style='display:block;margin:6px 0'><input type='radio' name='pack' value='%s'%s> %s · $%s %s</label>"
+                    % (p["code"], " checked" if p["code"] == chosen else "", e(p["name"]),
+                       ("%.2f" % (p["price"]["amount_cents"] / 100.0)).replace(".00", ""), p["price"]["currency"].upper())
+                    for p in PACKS)
+    keep = "".join("<input type='hidden' name='%s' value='%s'>" % (k, e(q[k])) for k in ("client_id", "return") if q.get(k))
+    return page("<div class='center card'><h2 style='margin-top:0;color:#e6e7ea;font-size:20px'>Buy tokens</h2>"
+                "<p>On Loft this page takes the payment for the person's organization; then it sends them back to "
+                "%s. Here it's pretend: no money.</p><form method='post'>%s%s<p><button>Pay (pretend)</button></p></form>"
+                "%s<p class='dim'>Wallet: %s tokens</p></div>" % (
+                    e(site), packs, keep,
+                    "<p><a href='%s'>Back to %s without buying</a></p>" % (e(back), e(site)) if back else "",
+                    format(STATE["wallet"], ",")), "Buy tokens")
+
+
 def public_models(kind):
     """GET /api/v1/models: no sign-in, as a pricing page needs. Loft's real
     catalogue as of catalogue.json's date (names, families and prices, to
@@ -1085,15 +1134,17 @@ class Handler(BaseHTTPRequestHandler):
                                     "challenge": q["code_challenge"], "at": time.time(),
                                     "website": is_website_client(q["client_id"], q.get("scope") == "website")}
             return self.redirect(with_query(q["redirect_uri"], {"code": code, "state": q.get("state", "")}))
-        if path == "/buy":           # where a website's "Add tokens" goes (buy_tokens_url)
+        if path == "/api/v1/packs" and method == "GET":
+            return self.send(200, {"packs": PACKS, "count": len(PACKS), "unit": "tokens"})
+        if path == "/buy":           # loft.buy(pack): Loft's page to buy tokens, then back to the site
             if method == "POST":
-                STATE["wallet"] += 1000
-                log("settings", "1,000 tokens added (pretend purchase)")
-            return self.html(page("<div class='center card'><h2 style='margin-top:0;color:#e6e7ea;font-size:20px'>Add tokens</h2>"
-                                  "<p>On Loft this is the organization's billing page. Here it's pretend: no money.</p>"
-                                  "<p>Wallet: <b>%s</b> tokens</p><form method='post'><button>Add 1,000 tokens</button></form>"
-                                  "<p class='dim'>Then go back to the site: its balance shows the new total.</p></div>"
-                                  % format(STATE["wallet"], ","), "Add tokens"))
+                q = self.form(raw)
+                pack = next((p for p in PACKS if p["code"] == q.get("pack")), None)
+                if pack:
+                    STATE["wallet"] += pack["tokens"]
+                    log("settings", "%s bought (pretend purchase)" % pack["name"])
+                    return self.html(buy_page(q, bought=pack))
+            return self.html(buy_page(q))
         if path == "/oauth/register" and method == "POST":
             body = self.json_body(raw)
             uris = body.get("redirect_uris") or []

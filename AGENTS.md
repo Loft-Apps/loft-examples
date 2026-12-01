@@ -78,11 +78,16 @@ while you work, put the question in your final message instead):
    out when the person signs out of Loft. Keep the app's own accounts only if
    they hold something Loft doesn't (and say so to the person).
 4. **Credits.** Replace any credit balance with `loft.wallet()`'s
-   `balance_tokens` ("tokens"), and any buy-credits button with a link to
-   `loft.buyTokensUrl` (a new tab is fine). Read the balance again after each
-   run and when the page becomes visible again
-   (`document.addEventListener("visibilitychange", …)`), so tokens bought in
-   the other tab show. Delete the app's own payment code for credits.
+   `balance_tokens` ("tokens"). Tokens are sold by Loft, never by the app:
+   make each buy-credits button `loft.buy(pack)`, which goes to Loft's
+   payment page for that pack and comes back to the page it was on (no pack:
+   the person picks there). If the app shows credit packs (a pricing page),
+   list Loft's: `loft.packs()` gives `[{code, name, tokens, price:
+   {amount_cents, currency}}]` with no sign-in; never type a pack's price or
+   size in. Read the balance again after each run and when the page becomes
+   visible again (`document.addEventListener("visibilitychange", …)`). Delete
+   the app's own payment code for credits (its checkout, its packs, its
+   subscriptions): there is nothing to replace them with, Loft does it.
 5. **Projects.** After sign-in, `loft.projects()`; let the person pick one
    and remember it (localStorage). Every generation goes into that project.
    If the app has a "new project" action for something as big as a
@@ -215,9 +220,10 @@ can script (Playwright, or whatever you have), or open it and click. Check:
 - [ ] If the app makes video: a video model → a playing clip (the sandbox's
       **Sandbox Video** returns a short one). If it starts from an earlier
       result: **Sandbox Animate** (`image_to_video`) with that result's code.
-- [ ] The app's add-tokens link opens `loft.buyTokensUrl` (in the sandbox a
-      pretend top-up page: click **Add 1,000 tokens**; back on the app, the
-      balance shows the new total).
+- [ ] Each buy button goes to Loft's payment page with its pack chosen (in
+      the sandbox a pretend one: **Pay (pretend)**), and comes back to the
+      page it was on with the new balance. A pricing page shows the packs
+      from `loft.packs()`.
 - [ ] If the app keeps results: reload → they're still there (from
       `loft.items`, or from the item codes it saved).
 - [ ] If the app takes the person's files: add one → change it with

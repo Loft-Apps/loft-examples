@@ -46,6 +46,11 @@ image, charged 5; 6 an edit, charged 10; 4 a second of video, 8 at 1080p).
 A prompt containing "fail" fails, and its tokens come back. A project name
 containing "fail" is refused, as Loft refuses someone who may not start one.
 
+Buying tokens: `loft.packs()` lists Loft's packs (`GET /api/v1/packs`) and
+`loft.buy(pack)` goes to a pretend payment page: **Pay (pretend)** adds the
+pack's tokens to the wallet and sends the person back to the page they came
+from, as Loft's does (only to the site that sent them).
+
 The price list (`GET /api/v1/models`, `loft.prices()`) also carries a copy
 of Loft's real catalogue (`catalogue.json`, dated inside): real names,
 families and prices, for building a pricing page. Only the Sandbox models

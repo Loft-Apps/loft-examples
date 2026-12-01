@@ -1,5 +1,5 @@
 // Loft as the whole backend of a website. Copy this file.
-// Version 2026-12-01 (also Loft.version). Never edit it in place: to update,
+// Version 2026-12-01.2 (also Loft.version). Never edit it in place: to update,
 // replace the whole file with the latest from loft-examples.
 //
 // For a site with no server of its own: plain HTML pages on any static host.
@@ -38,7 +38,16 @@
 // loft.signedIn                      true once signed in
 // loft.signIn() / loft.signOut()
 // loft.organization                  {code, name}
-// loft.buyTokensUrl                  Loft's page for buying more tokens
+// loft.buyTokensUrl                  Loft's page for buying more tokens (comes
+//                                    back to this page): same as loft.buyUrl()
+// await loft.packs()                 no sign-in needed: the token packs people
+//                                    can buy, [{code, name, tokens, price:
+//                                    {amount_cents, currency}}], for a pricing page
+// loft.buy(pack)                     goes to Loft's page to buy that pack (a code
+//                                    from packs(); none: the person picks), for
+//                                    the person's organization; Loft takes the
+//                                    payment and sends them back to this page
+// loft.buyUrl(pack, returnTo)        the address loft.buy() goes to, for a link
 // loft.feePercent                    your fee on each generation, as the person
 //                                    allowed it (sites registered with a fee)
 // await loft.me()                    {login, display_name, email}
@@ -233,7 +242,7 @@
     }
     this.signedIn = !!(this.session && this.session.access_token);
     this.organization = this.session ? this.session.organization : null;
-    this.buyTokensUrl = this.session ? this.session.buy_tokens_url : null;
+    this.buyTokensUrl = this.session ? this.buyUrl() : null;
     this.feePercent = this.session ? Number(this.session.fee_percent || 0) : 0;
   };
 
@@ -437,6 +446,31 @@
   };
 
   // Needs no sign-in: what a pricing page shows before anyone has an account.
+  // Buying tokens happens on Loft's page: the site never handles payment.
+  // Loft sends the person back only to this site (an address it signed in from).
+  Client.prototype.buyUrl = function (pack, returnTo) {
+    var q = new URLSearchParams();
+    if (pack) q.set("pack", pack);
+    if (this.organization) q.set("org", this.organization.code);
+    var id = (this.session && this.session.client_id) || this.registeredId;
+    if (id) q.set("client_id", id);
+    q.set("return", returnTo || location.href);
+    return this.server + "/buy?" + q.toString();
+  };
+
+  Client.prototype.buy = function (pack) {
+    location.assign(this.buyUrl(pack));
+  };
+
+  Client.prototype.packs = function () {
+    return fetch(this.server + "/api/v1/packs").then(function (r) {
+      if (!r.ok) throw LoftError("Loft's token packs are unavailable right now. Try again shortly.", r.status);
+      return r.json();
+    }, function () {
+      throw LoftError("Loft is unavailable right now. Try again shortly.");
+    }).then(function (body) { return body.packs || []; });
+  };
+
   Client.prototype.prices = function (type) {
     var q = type ? "?type=" + encodeURIComponent(type) : "";
     return fetch(this.server + "/api/v1/models" + q).then(function (r) {
@@ -513,7 +547,7 @@
   };
 
   window.Loft = {
-    version: "2026-12-01",
+    version: "2026-12-01.2",
     init: function (options) { return new Client(options); },
     LoftError: LoftError,
   };
