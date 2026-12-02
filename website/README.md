@@ -28,10 +28,18 @@ the tokens returned. Watch it all on the sandbox page, http://localhost:9100.
   tokens, a project they can't use) arrives as an error whose message is
   written for the person: it's shown as it is.
 
-## To charge a fee
+## To earn from it
 
 Register the site in Loft's **Developers** app as *a website where people
-generate*, set your fee, and pass `clientId` (see
-[`../clients/browser/README.md`](../clients/browser/README.md)). In the
-sandbox, set **Website fee %** on its page and use any `clientId`
-(`vendor-frame-maker`).
+generate* and pass `clientId` (see
+[`../clients/browser/README.md`](../clients/browser/README.md)). Then either
+or both:
+
+- **A fee on every generation**: set it when you register.
+- **Your own prices for what the site does itself**: wrap the action in
+  `loft.run({project, tokens, description}, work)`. It reserves the tokens,
+  runs `work`, charges, and gives them back if `work` throws. Loft never
+  needs your price list.
+
+In the sandbox, use any `clientId` (`vendor-frame-maker`): `loft.canCharge`
+is true, and **Website fee %** on its page sets the fee.

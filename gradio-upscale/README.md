@@ -30,7 +30,7 @@ Open http://localhost:7860.
 ## Run it on Hugging Face Spaces
 
 1. Register the tool in Loft (`https://app.loftapps.com/user/developer` →
-   **Register a tool**) with the return address
+   **Register an app**) with the return address
    `https://<your-space>.hf.space/loft/callback`.
 2. Create a Gradio Space and add `app.py`, `loft.py` and `requirements.txt`
    (this README's header is the Space's settings).

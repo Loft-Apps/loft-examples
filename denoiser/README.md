@@ -29,7 +29,7 @@ it on http://localhost:9100.
 For the real Loft you need Python 3.10 or newer and a Loft account.
 
 1. **Register the tool.** Sign in to Loft, go to
-   `https://app.loftapps.com/user/developer`, click **Register a tool**, and set its return address to
+   `https://app.loftapps.com/user/developer`, click **Register an app**, and set its return address to
    `http://localhost:9120/loft/callback`. Open the tool and copy its
    **client ID** from **Integrate**.
 2. **Configure and start it:**

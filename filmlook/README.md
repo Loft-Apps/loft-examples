@@ -8,7 +8,7 @@ own upload, no sign-in, no payment, and its results are only a download. The
 tutorial "Connect your tool to Loft" turns it into a tool studios pay for in
 Loft tokens, by asking a coding agent:
 
-> Look at github.com/Loft-Apps/loft-examples and add Pay with Loft to my app.
+> Look at github.com/Loft-Apps/loft-examples and integrate my app into Loft.
 
 The agent follows [AGENTS.md](../AGENTS.md). For a finished app to compare
 with, see [denoiser](../denoiser/).

@@ -72,7 +72,7 @@ the first two when the tool asked for several).
 ## When it works here
 
 Register the tool in Loft (`https://app.loftapps.com/user/developer` →
-**Register a tool**), then change two settings:
+**Register an app**), then change two settings:
 
 ```sh
 LOFT_URL=https://app.loftapps.com

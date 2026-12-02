@@ -33,7 +33,7 @@ sandbox.
 ## For real
 
 Register the tool in Loft (`https://app.loftapps.com/user/developer` →
-**Register a tool**) with the return address `https://<your app>/loft/callback`,
+**Register an app**) with the return address `https://<your app>/loft/callback`,
 then set in `.env.local` or your host's settings:
 
 ```sh

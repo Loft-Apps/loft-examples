@@ -734,7 +734,8 @@ def token_response(handler, access, refresh):
            "expires_in": 2592000, "scope": "loft", "api_base": handler.base() + API,
            "organization": ORG}
     if key.get("website"):
-        out.update({"fee_percent": fee_percent(client), "buy_tokens_url": handler.base() + "/buy"})
+        out.update({"fee_percent": fee_percent(client), "buy_tokens_url": handler.base() + "/buy",
+                    "can_charge": client not in STATE["clients"]})
     return out
 
 
@@ -1070,6 +1071,12 @@ class Handler(BaseHTTPRequestHandler):
             i = item_file(key, m.group(1))
             with open(i["path"], "rb") as f:
                 return self.send(200, f.read(), mimetypes.guess_type(i["name"])[0] or "application/octet-stream")
+        if sub.startswith("/tokens") and key.get("website") and key["client"] in STATE["clients"]:
+            # As on Loft: a site that registered itself can generate, not charge.
+            raise Refused(403, "not_registered",
+                          "To charge tokens, this site must be registered in Loft: Developers, "
+                          "Register an app, A website where people generate. Then pass its "
+                          "client ID to Loft.init and sign in again.")
         m = re.match(r"^/tokens/holds/([^/]+)/(charge|release|files)$", sub)
         if method == "GET" and sub == "/tokens":
             return self.send(200, status(key))

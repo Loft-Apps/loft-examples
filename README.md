@@ -51,7 +51,7 @@ done = Loft(session).run(project, tokens, "Upscale 2x", work)   # reserve, work,
 
 1. **Register your tool** in Loft: sign in (or sign up) at
    `https://app.loftapps.com`, go to `https://app.loftapps.com/user/developer`,
-   click **Register a tool**, and give it your return address (for example `https://yourtool.com/loft/callback`).
+   click **Register an app**, and give it your return address (for example `https://yourtool.com/loft/callback`).
    It works in your own organization straight away, so you can build and test.
    From then on, **Developers** is in your organization's app menu.
    Other studios can use it once Loft has reviewed it.
@@ -208,6 +208,7 @@ returns, all callable from a web page.
 | `POST /jobs/<job>/generate` `{model, prompt, params}` | starts a run: `{queue_code}`; lands in the project's Tools library, under the site's name |
 | `GET /queue/<queue_code>` | `{status: pending \| running \| complete \| error, error, items: [{code, name}]}` |
 | `GET /items/<code>/file` | the file |
+| `GET /tokens`, `POST /tokens/holds`, `…/charge`, `…/release` | charging for the site's own actions, at its own prices: the same calls and refusals as a tool's (above), for a site registered in Developers (the token reply says `can_charge: true`); a site that registered itself gets 403 |
 
 One call needs no key and sits at the server's root, for a pricing page
 shown before anyone signs in:

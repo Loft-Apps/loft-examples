@@ -1,5 +1,5 @@
 // Loft as the whole backend of a website. Copy this file.
-// Version 2026-12-01.2 (also Loft.version). Never edit it in place: to update,
+// Version 2026-12-01.3 (also Loft.version). Never edit it in place: to update,
 // replace the whole file with the latest from loft-examples.
 //
 // For a site with no server of its own: plain HTML pages on any static host.
@@ -26,9 +26,10 @@
 //     redirect   where Loft sends people back after Allow (default: the page
 //                that called signIn). It must be https, or http on localhost.
 //     clientId   your site's id from Loft's Developers app ("vendor-..."), for a
-//                site registered with a fee; its redirect must be one of the
+//                site that gets paid: a fee on each generation, or charging
+//                for its own actions (below). Its redirect must be one of the
 //                return addresses registered there. Without it, the site
-//                registers itself on first sign-in, with no fee.
+//                registers itself on first sign-in and can only generate.
 //
 // loft.ready()                       finishes a sign-in if Loft just sent the
 //                                    person back here, and checks the person is
@@ -50,6 +51,31 @@
 // loft.buyUrl(pack, returnTo)        the address loft.buy() goes to, for a link
 // loft.feePercent                    your fee on each generation, as the person
 //                                    allowed it (sites registered with a fee)
+//
+// Charging for your own actions (sites registered with a clientId). You set
+// the price; Loft doesn't need to know it. Reserve before the work, charge
+// what it used after (never more than reserved), release if it didn't happen.
+// It all counts against the monthly limit the studio set for your site.
+// loft.canCharge                     true when this sign-in can charge
+// await loft.run({project, tokens, description, reference}, work)
+//                                    the whole thing in one call: reserves
+//                                    `tokens`, awaits work(hold), charges, or
+//                                    releases if work throws. work may return
+//                                    {tokens} to charge less than reserved.
+//                                    Returns {hold, charged, result} (result:
+//                                    what work returned). reference: your own
+//                                    id for the action, so a retry can't
+//                                    charge twice (default: a new one)
+// await loft.tokens()                {wallet, month_limit, month_used,
+//                                    month_left, projects: [{code, name}]}:
+//                                    what your site may still charge
+// await loft.reserve({project, tokens, description, reference})
+//                                    {hold, tokens, project}
+// await loft.charge(hold, tokens, description)
+// await loft.release(hold, description)
+// A refusal is a LoftError with .code: "insufficient_tokens", "monthly_limit",
+// "run_limit", "budget", "not_enabled", "project_not_allowed", "paused",
+// "too_fast"; its message is written for the person.
 // await loft.me()                    {login, display_name, email}
 // await loft.wallet()                {balance_tokens, spent_tokens}
 // await loft.projects()              [{code, name}]
@@ -129,10 +155,11 @@
 
   var DEFAULT_SERVER = "https://app.loftapps.com";
 
-  function LoftError(message, status) {
+  function LoftError(message, status, code) {
     var e = new Error(message);
     e.name = "LoftError";
     e.status = status || 0;
+    e.code = code || "";
     return e;
   }
 
@@ -240,10 +267,18 @@
     } catch (e) {
       this.session = null;
     }
+    // Signed in under another id (before the site registered in Developers):
+    // that key doesn't carry the site's fee, so sign in again.
+    if (this.session && this.registeredId && this.session.client_id &&
+        this.session.client_id !== this.registeredId) {
+      localStorage.removeItem(this.storeKey);
+      this.session = null;
+    }
     this.signedIn = !!(this.session && this.session.access_token);
     this.organization = this.session ? this.session.organization : null;
     this.buyTokensUrl = this.session ? this.buyUrl() : null;
     this.feePercent = this.session ? Number(this.session.fee_percent || 0) : 0;
+    this.canCharge = !!(this.session && this.session.can_charge);
   };
 
   Client.prototype._save = function (session) {
@@ -387,7 +422,7 @@
         if (r.status === 403 && /not issued with the/.test(message)) {
           message = "Sign out and sign in again to let " + self.name + " do this.";
         }
-        throw LoftError(message, r.status);
+        throw LoftError(message, r.status, e.error);
       });
     }, function () {
       throw LoftError("Loft is unavailable right now. Try again shortly.");
@@ -481,6 +516,47 @@
     });
   };
 
+  // ── Charging for your own actions ─────────────────────────────────────────
+
+  Client.prototype.tokens = function () {
+    return this._call("GET", "/tokens");
+  };
+
+  Client.prototype.reserve = function (options) {
+    var o = options || {};
+    return this._call("POST", "/tokens/holds", {
+      project: o.project, tokens: o.tokens, description: o.description || "",
+      reference: o.reference || "act-" + Date.now().toString(36) + "-" +
+        Math.random().toString(36).slice(2, 8),
+    });
+  };
+
+  Client.prototype.charge = function (hold, tokens, description) {
+    return this._call("POST", "/tokens/holds/" + encodeURIComponent(hold) + "/charge",
+                      { tokens: tokens, description: description || "" });
+  };
+
+  Client.prototype.release = function (hold, description) {
+    return this._call("POST", "/tokens/holds/" + encodeURIComponent(hold) + "/release",
+                      { description: description || "" });
+  };
+
+  Client.prototype.run = function (options, work) {
+    var self = this;
+    var o = options || {};
+    return this.reserve(o).then(function (r) {
+      var hold = r.hold;
+      return Promise.resolve().then(function () { return work(hold); }).then(function (result) {
+        var used = result && result.tokens != null ? result.tokens : o.tokens;
+        return self.charge(hold, used, o.description).then(function (c) {
+          return { hold: hold, charged: c.charged, result: result };
+        });
+      }, function (err) {
+        return self.release(hold, "Didn't happen").catch(function () {}).then(function () { throw err; });
+      });
+    });
+  };
+
   Client.prototype.addFiles = function (project, files, options) {
     var o = options || {};
     var form = new FormData();
@@ -547,7 +623,7 @@
   };
 
   window.Loft = {
-    version: "2026-12-01.2",
+    version: "2026-12-01.3",
     init: function (options) { return new Client(options); },
     LoftError: LoftError,
   };

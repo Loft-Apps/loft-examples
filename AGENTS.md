@@ -25,8 +25,11 @@ Read the app first, then pick one path. Don't ask the person; decide.
   to be paid for each run. On Loft, studios pay each run in Loft tokens and
   its results go into their project. → **Path B** (section 1 onwards).
 
-An app that does both (its own work, and calls to outside models) is Path B
-for its own work and Path A for the model calls.
+A website can also charge for things it does itself, besides generating (an
+export, a bundle, a layout tool, a premium feature): that is still Path A
+(A2 step 9). Path B is for paid work that runs on the app's own server or
+machine. An app that does both is Path B for that work and Path A for the
+model calls.
 
 ---
 
@@ -35,17 +38,32 @@ for its own work and Path A for the model calls.
 The page talks to Loft directly, from the browser. No server is needed for
 any of it; if the app has one, it no longer needs model API keys.
 
-### A1. Ask nothing, unless they want a fee
+### A1. Ask nothing, unless they want to earn
 
-Don't ask about prices: people pay Loft's price for each model, from their
-own tokens. If the app shows prices (a pricing page, a cost next to the
+Don't ask about Loft's prices: people pay Loft's price for each model, from
+their own tokens. If the app shows prices (a pricing page, a cost next to the
 Generate button), read them from Loft (A2 step 6); never type numbers in.
 Ask only this, once you've wired it in and it works (if nobody can answer
-while you work, put the question in your final message instead):
+while you work, put the question in your final message instead). Read the
+app first and name the things it does itself that people might pay for, with
+a suggested price for each:
 
-> Do you want to earn from your site? Loft can add your fee to every
-> generation (for example 20%: an image that costs 10 tokens costs 12), shown
-> to people before they agree. If not, nothing else to do.
+> Do you want to earn from your site? Two ways, either or both:
+>
+> - **A fee on every generation**, for example 20%: an image that costs 10
+>   tokens costs 12. People see it before they agree.
+> - **A price on what your site does itself.** I'd suggest (a Loft token is
+>   worth about a cent):
+>
+>   | Action | Price |
+>   |---|---|
+>   | Export a contact sheet | 5 tokens |
+>   | Batch rename and tag | free |
+>
+> You set the prices; Loft doesn't need to know them. If neither, nothing
+> else to do.
+
+If they want either, wire in A2 step 9 (for their prices) and give them A4.
 
 ### A2. Wire it in
 
@@ -190,14 +208,31 @@ while you work, put the question in your final message instead):
    Add tokens to continue."). Show it where the result would have been, as it
    is, in a place that is visible signed in or out (a sign-in can fail too).
    Don't rephrase or retry it.
+9. **Charging for the site's own actions** (only if the person set prices in
+   A1). Wrap each paid action in one call:
+   ```js
+   const done = await loft.run(
+     { project, tokens: 5, description: "Contact sheet export" },
+     async (hold) => { /* do the work */ return { tokens: 5 }; });
+   ```
+   `run` reserves the tokens before the work, charges after (the `tokens` the
+   work returns, if less: never more than reserved), and gives them all back
+   if the work throws. Price by the unit the work grows with (5 pages at 2
+   tokens = 10), in whole tokens, and show the price on the button
+   ("Export · 5 tokens"). Only a site with a client ID from Developers can
+   charge (A4): show paid actions only when `loft.canCharge`, and otherwise
+   leave them out or free. A refusal (`e.code` `"insufficient_tokens"`,
+   `"monthly_limit"`, …) is shown as in step 8. Anything the action makes
+   goes into the project with `loft.addFiles` as usual. The work runs in the
+   page, so a determined person could skip paying; if that matters, do the
+   paid work on a server instead (Path B).
 
 Follow [`website/index.html`](website/index.html): the whole pattern on one
 page (sign-in, balance and Add tokens, project remembered, models with their
 default and settings, generate, errors). The calls it doesn't use
 (`createProject`, `prices`, `addFiles`, `items`) are described at the top of
-`loft.js`. Websites have no monthly limit of
-their own; only a fee, if the site has one, counts against the limit the
-organization sets for it.
+`loft.js`. A site's fee and its own charges (step 9) count against the
+monthly limit the organization sets for it; generating alone has none.
 
 ### A3. Test it against the sandbox, yourself
 
@@ -247,6 +282,11 @@ can script (Playwright, or whatever you have), or open it and click. Check:
 - [ ] `POST http://localhost:9100/sign-out-all` (as signing out of Loft does)
       → on the next page load or call, the app shows itself signed out.
 - [ ] Sign out in the app → signed out; Sign in works again.
+- [ ] If the site charges for its own actions (step 9), with
+      `clientId: "vendor-test"`: a paid action → the sandbox page's Runs
+      table shows it reserved, then charged; make the work throw → released;
+      `wallet=1` → the refusal shown. Without a `clientId` → the paid
+      actions are hidden (`loft.canCharge` is false).
 - [ ] No model provider key left anywhere in the app or its `.env`.
 
 If you can't run anything, say so and give the person these checks instead.
@@ -262,17 +302,19 @@ someone signs in. Tell them:
 > account; if they don't have one, they can make one on the way, and come
 > straight back.
 
-If they want a fee (A1):
+If they want to earn (a fee, their own prices, or both; A1):
 
-> Go to https://app.loftapps.com/user/developer, click **Register a tool**,
-> choose **A website where people generate**, set your fee, and add your
-> page's address (the one that calls `loft.signIn()`) as a return address.
-> Then give me the id it shows (`vendor-…`).
+> Go to https://app.loftapps.com/user/developer, click **Register an app**,
+> choose **A website where people generate**, set your fee (0 if you only
+> charge for your own actions), and add your page's address (the one that
+> calls `loft.signIn()`) as a return address. Then give me the id it shows
+> (`vendor-…`).
 
 Then pass it: `Loft.init({ name, server, clientId: "vendor-…", redirect:
-"<that address>" })`. In the sandbox, test a fee by setting **Website fee %**
-on its page and using any `clientId` such as `vendor-test`: the Allow page
-shows the fee, and `loft.feePercent` is what the person allowed.
+"<that address>" })`. People who signed in before sign in once more. In the
+sandbox, any `clientId` such as `vendor-test` acts as a registered site:
+`loft.canCharge` is true, and a fee set as **Website fee %** on its page
+shows on the Allow page (`loft.feePercent` is what the person allowed).
 
 ---
 
@@ -449,7 +491,7 @@ in their app's address:
 > It works against the Loft sandbox. To make it real:
 >
 > 1. Go to https://app.loftapps.com/user/developer (sign up if you don't have
->    a Loft account) and click **Register a tool**.
+>    a Loft account) and click **Register an app**.
 > 2. Give it your app's name, and this return address:
 >    `<app url>/loft/callback` (add `http://localhost:<port>/loft/callback`
 >    too while you test).
