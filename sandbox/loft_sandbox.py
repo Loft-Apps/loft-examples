@@ -358,7 +358,7 @@ def deliver(key, code, form, files):
     for name, data in files:
         name = os.path.basename(name) or "file"
         version = 1 + sum(1 for d in STATE["deliveries"] for f in d["files"]
-                          if f["project"] == h["project"] and f["asset_code"] == asset and f["name"] == name)
+                          if f["project"] == h["project"] and f.get("asset_code") == asset and f["name"] == name)
         base, ext = os.path.splitext(name)
         path = os.path.join(folder, "%s_v%03d%s" % (base, version, ext))
         with open(path, "wb") as out:
@@ -692,6 +692,7 @@ def queue_status(key, code):
             item = {"code": "AIT-" + secrets.token_hex(4).upper(), "name": "%s_%s" % (code.lower(), result),
                     "path": os.path.join(SAMPLES, result), "project": q["project"], "version": 1,
                     "asset": q["client"], "library": "Tools", "status": "New",
+                    "asset_code": "ASSET-" + hashlib.sha1(q["client"].encode()).hexdigest()[:6].upper(),
                     "created_on": time.strftime("%Y-%m-%d %H:%M:%S")}
             q["status"], q["items"] = "complete", [item]
             hold["status"], hold["captured"] = "captured", hold["amount"]
@@ -938,6 +939,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype.startswith("text/") else ""))
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        if ctype == "text/html":       # as Loft: its pages are never shown inside another site
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
         self.cors()
         self.end_headers()
         self.wfile.write(data)

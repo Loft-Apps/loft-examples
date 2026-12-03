@@ -4,6 +4,9 @@
 credits (Loft tokens), generation and file storage. No server, no packages,
 no build step. Copy the file next to your pages.
 
+Building in Lovable, Bolt or v0? See [LOVABLE.md](../../LOVABLE.md): one
+prompt to paste, and `loft.js` from a script address, nothing to copy.
+
 ```html
 <script src="loft.js"></script>
 <script>
@@ -34,8 +37,8 @@ and its cost show in Loft like any other generation.
 | `loft.ready()` | finishes a sign-in when Loft sends the person back; call it on every page |
 | `loft.signedIn`, `loft.organization`, `loft.buyTokensUrl`, `loft.feePercent`, `loft.canCharge` | state after sign-in; `canCharge`: this sign-in can charge for the site's own actions |
 | `loft.packs()` | no sign-in: the token packs people can buy, `[{code, name, tokens, price: {amount_cents, currency}}]` |
-| `loft.buy(pack?)` | goes to Loft's payment page for that pack (none: the person picks), for their organization; Loft takes the payment and sends them back to this page. `loft.buyUrl(pack?, returnTo?)` is the address, for a link |
-| `loft.signIn()`, `loft.signOut()` | |
+| `loft.buy(pack?)` | goes to Loft's payment page for that pack (none: the person picks), for their organization; Loft takes the payment and sends them back to this page. Call it from a click: in a frame it opens a popup and resolves when it's done. `loft.buyUrl(pack?, returnTo?)` is the address, for a link on a page that is never framed |
+| `loft.signIn()`, `loft.signOut()` | call `signIn` from a click. Inside another site's frame (an editor's preview: Lovable, Bolt, v0) Loft opens in a popup, since Loft never shows its pages framed; `signIn` then resolves once signed in or cancelled |
 | `loft.me()` | `{login, display_name, email}` |
 | `loft.wallet()` | `{balance_tokens, spent_tokens}` |
 | `loft.projects()` | `[{code, name}]` |

@@ -1,5 +1,5 @@
 // Loft as the whole backend of a website. Copy this file.
-// Version 2026-12-01.3 (also Loft.version). Never edit it in place: to update,
+// Version 2026-12-02.1 (also Loft.version). Never edit it in place: to update,
 // replace the whole file with the latest from loft-examples.
 //
 // For a site with no server of its own: plain HTML pages on any static host.
@@ -37,7 +37,10 @@
 // loft.onChange(fn)                  fn() when the person signs in or out: here,
 //                                    in another tab, or by signing out of Loft
 // loft.signedIn                      true once signed in
-// loft.signIn() / loft.signOut()
+// loft.signIn() / loft.signOut()     call signIn from a click. In another site's
+//                                    frame (an editor's preview: Lovable, Bolt
+//                                    ...) it opens Loft in a popup and resolves
+//                                    once signed in (or cancelled)
 // loft.organization                  {code, name}
 // loft.buyTokensUrl                  Loft's page for buying more tokens (comes
 //                                    back to this page): same as loft.buyUrl()
@@ -47,7 +50,10 @@
 // loft.buy(pack)                     goes to Loft's page to buy that pack (a code
 //                                    from packs(); none: the person picks), for
 //                                    the person's organization; Loft takes the
-//                                    payment and sends them back to this page
+//                                    payment and sends them back to this page.
+//                                    Call it from a click: in a frame it opens a
+//                                    popup, and onChange listeners hear when
+//                                    it's done (show the new balance)
 // loft.buyUrl(pack, returnTo)        the address loft.buy() goes to, for a link
 // loft.feePercent                    your fee on each generation, as the person
 //                                    allowed it (sites registered with a fee)
@@ -311,27 +317,121 @@
     });
   };
 
+  // Inside another site's frame (an editor's preview: Lovable, Bolt,
+  // CodeSandbox ...) Loft's pages can't be shown, since Loft refuses to be
+  // framed so nobody can be tricked into clicking Allow. There, sign-in and
+  // buying open Loft in a popup that comes back to this page and hands the
+  // result to the frame. Call signIn() and buy() from a click, so the browser
+  // lets the popup open.
+  function framed() {
+    try { return window.self !== window.top; } catch (e) { return true; }
+  }
+
+  function openPopup() {
+    var w = 520, h = 720;
+    var left = Math.max(0, (screen.width - w) / 2), top = Math.max(0, (screen.height - h) / 2);
+    var popup = window.open("", "loft", "popup,width=" + w + ",height=" + h + ",left=" + left + ",top=" + top);
+    if (!popup) {
+      throw LoftError("Your browser blocked Loft's sign-in window. Allow pop-ups for this page, " +
+                      "or open the page in its own tab.");
+    }
+    return popup;
+  }
+
+  // In the popup, back from Loft: hand the result to the page that opened it,
+  // on this same site only, and close.
+  function handBack(message) {
+    var opener = null;
+    try { opener = window.opener; } catch (e) { opener = null; }
+    if (!opener || opener === window) return false;
+    try {
+      opener.postMessage(message, location.origin);
+    } catch (e) {
+      return false;
+    }
+    window.close();
+    return true;
+  }
+
   Client.prototype.signIn = function () {
     var self = this;
+    var popup = framed() ? openPopup() : null;     // now, while it is still the click
     var redirect = this.redirect || hereWithoutQuery();
     var verifier = random(48);
-    var state = random(16);
+    var state = (popup ? "p." : "") + random(16);  // "p.": come back in a popup
     return Promise.all([this._clientId(redirect), sha256(verifier)]).then(function (r) {
-      sessionStorage.setItem("loft:pending", JSON.stringify({
-        verifier: verifier, state: state, client_id: r[0], redirect: redirect,
-        back: location.href,
-      }));
-      location.href = self.server + "/oauth/authorize?" + new URLSearchParams({
+      var pending = { verifier: verifier, state: state, client_id: r[0], redirect: redirect,
+                      back: location.href, popup: !!popup };
+      sessionStorage.setItem("loft:pending", JSON.stringify(pending));
+      var url = self.server + "/oauth/authorize?" + new URLSearchParams({
         response_type: "code", client_id: r[0], redirect_uri: redirect,
         code_challenge: r[1], code_challenge_method: "S256", state: state, scope: "website",
       });
+      if (!popup) {
+        location.href = url;
+        return;
+      }
+      popup.location.href = url;
+      return self._awaitPopup(popup, function (data) {
+        if (data.type !== "loft:signin" || data.state !== pending.state) return null;
+        sessionStorage.removeItem("loft:pending");
+        if (!data.code) return Promise.resolve(self);          // cancelled on Loft's Allow page
+        return self._token({
+          grant_type: "authorization_code", code: data.code, client_id: pending.client_id,
+          redirect_uri: pending.redirect, code_verifier: pending.verifier,
+        }, pending.client_id).then(function () { return self; });
+      });
+    }, function (e) {
+      if (popup) popup.close();
+      throw e;
+    });
+  };
+
+  // Wait for the popup to hand back a message `handle` accepts (it returns a
+  // promise for it, or null to keep waiting); resolve when it does, or when
+  // the person closes the popup.
+  Client.prototype._awaitPopup = function (popup, handle) {
+    var self = this;
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      function finish() {
+        done = true;
+        window.removeEventListener("message", onMessage);
+        clearInterval(timer);
+      }
+      function onMessage(e) {
+        if (done || e.origin !== location.origin || e.source !== popup || !e.data) return;
+        var p = handle(e.data);
+        if (!p) return;
+        finish();
+        p.then(resolve, reject);
+      }
+      window.addEventListener("message", onMessage);
+      var timer = setInterval(function () {
+        if (!done && popup.closed) {
+          finish();
+          resolve(self);
+        }
+      }, 500);
     });
   };
 
   Client.prototype.ready = function () {
     var params = new URLSearchParams(location.search);
+    // This page is Loft's popup coming back: hand over and close.
+    if (params.get("loft_popup") === "buy" && handBack({ type: "loft:bought" })) {
+      return new Promise(function () {});
+    }
+    if (params.get("loft_popup") === "buy") {      // opened on its own: just tidy the address
+      params.delete("loft_popup");
+      history.replaceState(null, "", hereWithoutQuery() + (params.toString() ? "?" + params : "") + location.hash);
+    }
     var pending = JSON.parse(sessionStorage.getItem("loft:pending") || "null");
-    if (!pending || params.get("state") !== pending.state) return this._check();
+    if (/^p\./.test(params.get("state") || "") && (params.get("code") || params.get("error")) &&
+        handBack({ type: "loft:signin", code: params.get("code"), state: params.get("state") })) {
+      return new Promise(function () {});
+    }
+    if (!pending || pending.popup || params.get("state") !== pending.state) return this._check();
     sessionStorage.removeItem("loft:pending");
     var self = this;
     // Back to where the person clicked Sign in: this page without Loft's
@@ -493,8 +593,25 @@
     return this.server + "/buy?" + q.toString();
   };
 
+  // In a frame, buying happens in a popup; it resolves when the popup is done
+  // (paid or closed), and onChange listeners hear about it, to show the new
+  // balance.
   Client.prototype.buy = function (pack) {
-    location.assign(this.buyUrl(pack));
+    if (!framed()) {
+      location.assign(this.buyUrl(pack));
+      return Promise.resolve();
+    }
+    var self = this;
+    var popup = openPopup();
+    var back = new URL(location.href);
+    back.searchParams.set("loft_popup", "buy");
+    popup.location.href = this.buyUrl(pack, back.toString());
+    return this._awaitPopup(popup, function (data) {
+      return data.type === "loft:bought" ? Promise.resolve(self) : null;
+    }).then(function () {
+      self._changed();
+      return self;
+    });
   };
 
   Client.prototype.packs = function () {
@@ -623,7 +740,7 @@
   };
 
   window.Loft = {
-    version: "2026-12-01.3",
+    version: "2026-12-02.1",
     init: function (options) { return new Client(options); },
     LoftError: LoftError,
   };

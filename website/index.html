@@ -71,10 +71,10 @@
     $("buy").hidden = !loft.signedIn;
     if (!loft.signedIn) { $("balance").textContent = ""; return; }
 
-    $("buy").href = loft.buyTokensUrl;
+    $("buy").onclick = (e) => { e.preventDefault(); loft.buy(); };   // a popup when the page is framed
     refreshBalance();
     const projects = await loft.projects();
-    $("project").innerHTML = projects.map((p) => `<option value="${p.code}">${p.name}</option>`).join("");
+    $("project").replaceChildren(...projects.map((p) => new Option(p.name, p.code)));   // text, never HTML: names are user input
     const last = localStorage.getItem("framemaker:project");          // remember the pick
     if (projects.some((p) => p.code === last)) $("project").value = last;
     await showModels();
@@ -82,7 +82,7 @@
 
   async function showModels() {
     models = await loft.models($("project").value, "text_to_image");
-    $("model").innerHTML = models.map((m) => `<option value="${m.model}">${m.name}</option>`).join("");
+    $("model").replaceChildren(...models.map((m) => new Option(m.name, m.model)));
     const preferred = models.find((m) => (m.default || []).includes("text_to_image"));
     if (preferred) $("model").value = preferred.model;                 // the project's default
     showParams();

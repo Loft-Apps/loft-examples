@@ -22,6 +22,8 @@ In a second terminal, run any example below (they point at the sandbox until
 you say otherwise), sign in, and watch each reservation, charge and delivered
 file show up on the sandbox page. See [sandbox/](sandbox/).
 
+**Building in Lovable, Bolt or v0?** Paste the prompt in [LOVABLE.md](LOVABLE.md).
+
 **Using an AI coding assistant?** Tell it:
 
 > Look at github.com/Loft-Apps/loft-examples and integrate my app into Loft.

@@ -91,6 +91,10 @@ If they want either, wire in A2 step 9 (for their prices) and give them A4.
      `https://app.loftapps.com` when the person puts the site online.
 3. **Sign in.** Replace the app's sign-in/sign-up with one **Sign in with
    Loft** button (`loft.signIn()`) and a **Sign out** (`loft.signOut()`).
+   Call `signIn()` (and `buy()`, step 4) straight from the click handler,
+   never after an `await`: when the app runs inside an editor's preview frame
+   (Lovable, Bolt, v0, CodeSandbox), Loft opens in a popup, and browsers only
+   allow one from a click. Don't turn them into links (`href`).
    Call `loft.ready()` once on every page load, before reading
    `loft.signedIn`, and redraw on `loft.onChange(fn)`: Loft signs the site
    out when the person signs out of Loft. Keep the app's own accounts only if
