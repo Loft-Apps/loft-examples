@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanternfish · Images and video from one prompt</title>
+<meta name="description" content="Make images and video with the leading AI models, using your Loft tokens. Everything you make is kept in your Loft project.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,500&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 22c4-9 15-11 23-5-7 7-16 9-23 5z" fill="#f1ece4"/><path d="M14 13c0-5 4-8 9-8" stroke="#f1ece4" stroke-width="1.6" fill="none"/><circle cx="24" cy="5" r="3.2" fill="#f2a93b"/></svg>
+      Lanternfish
+    </a>
+    <nav class="nav">
+      <a href="studio.html">Studio</a>
+      <a href="#models">Models</a>
+      <a href="#pricing">Pricing</a>
+    </nav>
+    <div class="account" id="account"></div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-bg" aria-hidden="true"></div>
+    <div class="wrap">
+      <p class="eyebrow">Images and video from one prompt</p>
+      <h1>Bring an idea up <em>out of the dark.</em></h1>
+      <p class="lede">Write what you see. Pick from the leading image and video models. Everything you make lands in your Loft project, with the prompt and model that made it.</p>
+      <div class="actions">
+        <a class="btn btn-amber" href="studio.html">Open the studio</a>
+        <a class="btn btn-line" href="#models">See the models</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <p class="sub">Lanternfish has no accounts and no payments of its own. You sign in with Loft and use the tokens your team already has.</p>
+      <div class="steps">
+        <div class="step"><span class="n">1</span><h3>Sign in with Loft</h3><p>One click, with the Loft account you already use. Choose which project your work goes into.</p></div>
+        <div class="step"><span class="n">2</span><h3>Write it, pick a model</h3><p>An image or a clip, from a prompt or from a picture of your own. You see the price before you make anything.</p></div>
+        <div class="step"><span class="n">3</span><h3>It's in your project</h3><p>Every result goes straight into your Loft project, next to the rest of the work, with a record of what made it.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="models">
+    <div class="wrap">
+      <h2>The models</h2>
+      <p class="sub">Straight from Loft, with its prices. A token is about a cent.</p>
+      <div class="models" id="model-list"><p class="fine">Loading the models…</p></div>
+    </div>
+  </section>
+
+  <section class="block" id="pricing">
+    <div class="wrap">
+      <h2>Tokens</h2>
+      <p class="sub">Tokens are bought from Loft, for your whole organization, and work in every app on Loft. Lanternfish never sees a card number.</p>
+      <div class="packs" id="pack-list"><p class="fine">Loading the packs…</p></div>
+      <p class="fine">Something fails? Its tokens come back on their own.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Lanternfish is an example website built on <a href="https://loftapps.com">Loft</a>: only web pages, with Loft as its whole backend.</span>
+    <a href="https://github.com/Loft-Apps/loft-examples/tree/main/lanternfish">Its source</a>
+  </div>
+</footer>
+
+<script src="js/config.js"></script>
+<script src="js/loft.js"></script>
+<script src="js/site.js"></script>
+<script>
+(function () {
+  "use strict";
+  var lf = window.lanternfish, loft = lf.loft, el = lf.el;
+  var KIND = { text_to_image: "Image", image_to_image: "Image", text_to_video: "Video", image_to_video: "Video" };
+
+  // The models and their prices: no sign-in needed.
+  loft.prices().then(function (catalogue) {
+    var list = document.getElementById("model-list");
+    list.replaceChildren();
+    // Only what this site makes: image and video models.
+    (catalogue.models || []).filter(function (m) {
+      return m.price && (m.types || []).some(function (t) { return KIND[t]; });
+    }).slice(0, 12).forEach(function (m) {
+      var kinds = (m.types || []).map(function (t) { return KIND[t]; }).filter(Boolean);
+      kinds = kinds.filter(function (k, i) { return kinds.indexOf(k) === i; });
+      var card = el("div", { class: "model" });
+      card.append(el("b", {}, m.name), el("span", {}, [m.family, kinds.join(" and ")].filter(Boolean).join(" · ")),
+                  el("span", { class: "price" }, loft.priceText(m.price)));
+      list.append(card);
+    });
+  }, function (e) {
+    document.getElementById("model-list").replaceChildren(el("p", { class: "fine" }, e.message));
+  });
+
+  // Token packs, sold by Loft.
+  loft.packs().then(function (packs) {
+    var list = document.getElementById("pack-list");
+    list.replaceChildren();
+    packs.forEach(function (p) {
+      var card = el("div", { class: "pack" });
+      var buy = el("button", { class: "btn btn-line" }, "Buy on Loft");
+      buy.onclick = function () { loft.buy(p.code); };
+      var money = p.price ? (p.price.amount_cents / 100).toLocaleString(undefined, { style: "currency", currency: p.price.currency }) : "";
+      card.append(el("span", { class: "tokens" }, Number(p.tokens).toLocaleString() + " tokens"),
+                  el("span", { class: "money" }, money), buy);
+      list.append(card);
+    });
+  }, function (e) {
+    document.getElementById("pack-list").replaceChildren(el("p", { class: "fine" }, e.message));
+  });
+})();
+</script>
+</body>
+</html>

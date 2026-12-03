@@ -36,6 +36,7 @@ client ID.
 | Example | Stack | What it shows |
 |---|---|---|
 | [website](website/) | One HTML page, no server | A website where people generate with their Loft tokens |
+| [lanternfish](lanternfish/) | Static site, no server | A whole website: models and prices, token packs, a studio for images and video, history |
 | [hello](hello/) | Python, Flask, one file | The smallest tool: sign in, one paid button, the result in the project |
 | [gradio-upscale](gradio-upscale/) | Python, Gradio (a Hugging Face Space) | Charging for a Gradio demo; pick an image from Loft; lineage |
 | [nextjs-titlecards](nextjs-titlecards/) | TypeScript, Next.js App Router | Server actions, several files in one run, pick a background from Loft |

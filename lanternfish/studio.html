@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio · Lanternfish</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,500&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 22c4-9 15-11 23-5-7 7-16 9-23 5z" fill="#f1ece4"/><path d="M14 13c0-5 4-8 9-8" stroke="#f1ece4" stroke-width="1.6" fill="none"/><circle cx="24" cy="5" r="3.2" fill="#f2a93b"/></svg>
+      Lanternfish
+    </a>
+    <nav class="nav">
+      <a href="studio.html" aria-current="page">Studio</a>
+      <a href="index.html#models">Models</a>
+      <a href="index.html#pricing">Pricing</a>
+    </nav>
+    <div class="account" id="account"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="gate" id="gate" hidden>
+    <h1>Sign in to start making.</h1>
+    <p>With your Loft account. What you make goes into your Loft project, paid with your tokens.</p>
+    <button class="btn btn-amber" id="gate-sign-in" data-sign-in>Sign in with Loft</button>
+  </section>
+
+  <div id="signed-in" hidden>
+    <div class="studio-head">
+      <h1>Write it. Pick a model. Make it.</h1>
+      <span class="who" id="who"></span>
+    </div>
+
+    <div class="studio">
+      <form class="panel form" id="form">
+        <div class="field">
+          <label for="project">Project</label>
+          <select id="project"></select>
+        </div>
+        <div>
+          <span class="label">Make</span>
+          <div class="toggle" role="group" aria-label="What to make">
+            <button type="button" data-make="image" aria-pressed="true">Image</button>
+            <button type="button" data-make="video" aria-pressed="false">Video</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="model">Model</label>
+          <select id="model"></select>
+          <p class="hint" id="model-about"></p>
+        </div>
+        <div class="field">
+          <label for="prompt">Prompt</label>
+          <textarea id="prompt" required placeholder="A lighthouse lamp room at dusk, the great lens glowing amber, storm sea beyond the glass"></textarea>
+        </div>
+        <div class="field">
+          <label for="start">Start from an image <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
+          <input type="file" id="start" accept="image/*">
+          <p class="hint">For video it becomes the first frame; for an image, the one to change.</p>
+        </div>
+        <div class="params" id="params"></div>
+        <div class="go">
+          <button class="btn btn-amber" id="go" type="submit">Make it</button>
+          <span class="cost" id="cost"></span>
+        </div>
+        <p class="status" id="status" hidden></p>
+        <p class="error" id="error" hidden></p>
+      </form>
+
+      <section>
+        <div class="work-head">
+          <h2>Your work in this project</h2>
+          <span class="hint">Also in Loft, under Tools › Lanternfish</span>
+        </div>
+        <div class="work" id="work"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Lanternfish is an example website built on <a href="https://loftapps.com">Loft</a>: only web pages, with Loft as its whole backend.</span>
+    <a href="https://github.com/Loft-Apps/loft-examples/tree/main/lanternfish">Its source</a>
+  </div>
+</footer>
+
+<script src="js/config.js"></script>
+<script src="js/loft.js"></script>
+<script src="js/site.js"></script>
+<script src="js/studio.js"></script>
+</body>
+</html>
