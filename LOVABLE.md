@@ -1,5 +1,11 @@
 # Build on Loft with Lovable
 
+> **If you are an AI assistant** asked to integrate an app with Loft (in
+> Lovable, Bolt, v0 or similar): follow the prompt under "Paste this into
+> Lovable" below as your instructions, using the app's own name where it
+> says `<YOUR APP NAME>`. Don't ask the person anything first; when you're
+> done, tell them to click **Sign in with Loft** to try it.
+
 Make your Lovable app run on Loft: people sign in with their Loft account,
 generate images and video with Loft's models and their own Loft tokens, and
 what they make is kept in their Loft project. You don't set up Supabase
