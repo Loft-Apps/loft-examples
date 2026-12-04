@@ -786,6 +786,9 @@ button.quiet{background:#23272e;color:#e6e7ea} .center{max-width:520px;margin:70
 .thumbs label{display:block;background:#15181d;border:1px solid #22252b;border-radius:10px;padding:8px;cursor:pointer}
 .thumbs img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#0b0c0f}
 code{background:#1b1e24;padding:1px 5px;border-radius:5px}
+.note{color:#8b909a;margin:-4px 0 8px;max-width:900px} .note b{color:#c9ccd2}
+.intro{border-color:#3a3214;background:#17150d;margin-bottom:14px} .intro p{margin:6px 0;max-width:980px}
+.intro h1{font-size:18px;margin:0 0 4px} .next{margin:0 0 14px;padding:10px 14px;border-radius:10px;background:#0f1d21;border:1px solid #1d3a41}
 """
 
 
@@ -808,13 +811,37 @@ def dashboard(handler):
     e = html.escape
     clients = sorted({k["client"] for k in STATE["keys"].values()})
     used = {c: month_used(c) for c in clients}
+    intro = ("<div class='card intro'><h1>This is a pretend Loft, running on your computer</h1>"
+             "<p>Build and test your tool or website against it before it is registered. <b>It is not your "
+             "Loft account.</b> The studio (<b>%s</b>), its wallet, projects and files are made up, the tokens "
+             "are pretend, and everything resets when you restart the sandbox.</p>"
+             "<p>You play both sides here: the <b>artist</b> using your tool (its Sign in with Loft and "
+             "Pick from Loft screens open on this sandbox), and the <b>studio owner</b> who pays for it "
+             "(the settings below). This page shows what Loft sees: every call, reservation, charge "
+             "and delivered file.</p>"
+             "<p class='dim'>When it works here, set <code>LOFT_URL=https://app.loftapps.com</code> and the "
+             "client ID from Loft › Developers. The same things then live in real Loft: runs in "
+             "<b>Developers</b>, results in the project's <b>Tools</b> library, the limits under "
+             "<b>Outside Tools</b>, paid from your organization's own tokens.</p></div>") % e(ORG["name"])
+    if not clients and not STATE["log"]:
+        step = ("<b>Next:</b> start your tool with <code>LOFT_URL=%s</code> (any <code>LOFT_CLIENT_ID</code>) "
+                "and click its <b>Sign in with Loft</b>. Its calls appear below as they happen.") % e(handler.base())
+    elif not STATE["holds"]:
+        step = ("<b>Signed in:</b> %s. <b>Next:</b> run a paid action in your tool; it shows under "
+                "<b>Runs</b>.") % e(", ".join(clients) or "a website")
+    else:
+        step = ("<b>Working.</b> Now try the studio owner's side: lower the monthly limit or the wallet, "
+                "pause the tool, or expire its keys, and check your tool handles each.")
+    intro += "<div class='next'>%s</div>" % step
     tiles = ("<div class='grid'>"
-             "<div class='card'><div class='dim'>Studio wallet</div><div class='big'>%s</div>"
-             "<div class='dim'>%s available (the rest is reserved)</div></div>"
+             "<div class='card'><div class='dim'>%s's wallet (pretend tokens)</div><div class='big'>%s</div>"
+             "<div class='dim'>%s available; the rest is reserved by runs in progress. Your tool's runs "
+             "are paid from it.</div></div>"
              "<div class='card'><div class='dim'>Monthly limit for each tool</div><div class='big'>%s</div>"
-             "<div class='dim'>%s</div></div>"
-             "<div class='card'><div class='dim'>Sign in with</div><div><code>LOFT_URL=%s</code></div>"
-             "<div><code>LOFT_CLIENT_ID=</code> anything</div><div class='dim'>%s</div></div></div>") % (
+             "<div class='dim'>The most one tool may charge the studio a month. %s</div></div>"
+             "<div class='card'><div class='dim'>Point your tool here</div><div><code>LOFT_URL=%s</code></div>"
+             "<div><code>LOFT_CLIENT_ID=</code> anything (it names your tool here)</div><div class='dim'>%s</div></div></div>") % (
+        e(ORG["name"]),
         format(STATE["wallet"], ","), format(available(), ","), format(STATE["month_limit"], ","),
         e(", ".join("%s used %s" % (c, format(u, ",")) for c, u in used.items()) or "No tool signed in yet"),
         e(handler.base()), "Auto-approving sign-ins and picks (--auto)" if AUTO else
@@ -822,7 +849,12 @@ def dashboard(handler):
 
     def checked(on):
         return " checked" if on else ""
-    settings = ("<h2>The studio's settings (what an owner sets in Loft › Outside Tools)</h2>"
+    settings = ("<h2>Play the studio owner</h2>"
+                "<p class='note'>What a studio's owner decides about your tool, in Loft › Outside Tools. "
+                "Change them to see how your tool handles Loft saying no: an empty <b>wallet</b>, a low "
+                "<b>monthly limit</b> or <b>most per run</b>, <b>paused</b>, or a project unticked. "
+                "<b>Expire keys</b> checks your tool refreshes; <b>Sign everyone out</b> checks it asks "
+                "the person to sign in again.</p>"
                 "<form class='card' method='post' action='/settings' style='display:flex;gap:16px;flex-wrap:wrap;align-items:end'>"
                 "<input type='hidden' name='whole' value='1'>"
                 "<label>Wallet<br><input type='number' name='wallet' value='%d'></label>"
@@ -843,7 +875,9 @@ def dashboard(handler):
         e(h["at"]), e(h["hold"]), e(h["client"]), e(h["description"]), h["amount"],
         {"open": "reserved", "captured": "<span class='ok'>charged %d</span>" % h["captured"],
          "released": "<span class='dim'>released</span>"}[h["status"]], e(h["project"])) for h in holds[:50])
-    runs = "<h2>Runs</h2><div class='card'><table><tr><th>At</th><th>Hold</th><th>Tool</th><th>Description</th>" \
+    runs = "<h2>Runs</h2><p class='note'>Each paid action: what your tool reserved before working, " \
+           "then <b>charged</b> (it finished) or <b>released</b> (it failed, so it cost nothing). " \
+           "In Loft: Developers, and the studio's bill.</p><div class='card'><table><tr><th>At</th><th>Hold</th><th>Tool</th><th>Description</th>" \
            "<th>Reserved</th><th>Result</th><th>Project</th></tr>%s</table></div>" % (
                rows or "<tr><td colspan=7 class='dim'>No runs yet.</td></tr>")
 
@@ -854,20 +888,24 @@ def dashboard(handler):
             ", ".join("<a href='/file/%s'>%s</a> v%d" % (e(f["code"]), e(f["name"]), f["version"]) for f in d["files"]),
             e(", ".join((take(c) or {}).get("name", c) for c in d["inputs"])) or "<span class='dim'>nothing picked</span>",
             e(d["note"])) for d in STATE["deliveries"][:50])
-    delivered = ("<h2>Delivered into the projects (Tools library)</h2><div class='card'><table><tr><th>At</th><th>Tool</th>"
+    delivered = ("<h2>Delivered into the projects</h2><p class='note'>The result files your tool sent back. "
+                 "<b>Made from</b> lists the files picked from Loft, which is how Loft keeps the lineage. "
+                 "In Loft: the project's Tools library.</p><div class='card'><table><tr><th>At</th><th>Tool</th>"
                  "<th>Project</th><th>Files</th><th>Made from</th><th>Note</th></tr>%s</table></div>") % (
         deliveries or "<tr><td colspan=6 class='dim'>Nothing delivered yet.</td></tr>")
 
     events = "".join("<tr><td>%s</td><td>%s</td><td class='%s'>%s</td></tr>" % (
         e(x["at"]), e(x["kind"]), "" if x["ok"] else "no", e(x["text"])) for x in STATE["log"][:60])
-    calls = "<h2>Every call, newest first</h2><div class='card'><table>%s</table></div>" % (
+    calls = "<h2>Every call, newest first</h2><p class='note'>Everything your tool or website asked " \
+            "Loft, and the answer. Refusals are in red.</p><div class='card'><table>%s</table></div>" % (
         events or "<tr><td class='dim'>No calls yet. Point your tool here and sign in.</td></tr>")
 
     takes = "".join("<label>%s<div>%s</div><div class='dim'>%s</div></label>" % (
         thumb(t), e(t["name"]), e(t["code"])) for t in published() if t["project"] == PROJECTS[0]["code"])
-    samples = ("<h2>Published takes a pick can choose (each project; add your own files to sandbox/samples)</h2>"
+    samples = ("<h2>Files in the studio's projects</h2><p class='note'>What <b>Pick from Loft</b> offers "
+               "the artist. Add your own files to <code>sandbox/samples</code>.</p>"
                "<div class='thumbs'>%s</div>") % takes
-    return page(tiles + settings + runs + delivered + calls + samples)
+    return page(intro + tiles + settings + runs + delivered + calls + samples)
 
 
 def authorize_page(q):
