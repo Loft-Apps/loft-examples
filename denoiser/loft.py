@@ -1,12 +1,19 @@
-"""Everything Denoiser knows about Loft.
+"""Everything a Python tool needs to know about Loft. Copy this file.
 
-Denoiser has no accounts, no billing and no file storage of its own. Studios
+Your tool has no accounts, no billing and no file storage of its own. Studios
 sign in with Loft, each run is paid for in the studio's Loft tokens, and the
 results go back into the studio's Loft project.
 
     1. Sign in with Loft     standard OAuth 2.1 + PKCE
     2. Around each run       pick the input in Loft, reserve tokens, deliver
                              the files, charge what it used
+
+Settings (environment): LOFT_URL (the sandbox at http://localhost:9100 unless
+set; https://app.loftapps.com for real), LOFT_CLIENT_ID (from Loft's Developers app), APP_URL
+(where your tool runs). Needs `requests`.
+
+`session` is any dict you keep on the server for this person; this file reads
+and writes its "loft", "verifier" and "state" keys.
 """
 
 import base64
@@ -17,7 +24,9 @@ import urllib.parse
 
 import requests
 
-LOFT = os.environ.get("LOFT_URL", "https://app.loftapps.com").rstrip("/")
+# The sandbox unless told otherwise: a forgotten setting fails loudly on your
+# machine instead of quietly signing people in to the real Loft.
+LOFT = os.environ.get("LOFT_URL", "http://localhost:9100").rstrip("/")
 CLIENT_ID = os.environ.get("LOFT_CLIENT_ID", "")     # from Loft's Developers app
 APP_URL = os.environ.get("APP_URL", "http://localhost:9120").rstrip("/")
 REDIRECT_URI = APP_URL + "/loft/callback"
@@ -81,13 +90,15 @@ class Loft:
 
     def call(self, method, path, files=None, raw=False, **kwargs):
         for attempt in (1, 2):
-            opened = [("files", open(p, "rb")) for p in files] if files else None
+            # a path, or (name, bytes); opened afresh for a retry
+            opened = [("files", open(f, "rb") if isinstance(f, str) else tuple(f)) for f in files] if files else None
             try:
                 r = requests.request(method, self.me["api_base"] + path, files=opened, headers={
                     "Authorization": "Bearer " + self.me["access_token"]}, **kwargs)
             finally:
                 for _, f in opened or []:
-                    f.close()
+                    if hasattr(f, "close"):
+                        f.close()
             if r.status_code == 401 and attempt == 1:
                 self._refresh()
                 continue
@@ -111,12 +122,12 @@ class Loft:
         """Tokens left this month, and the projects this person may charge."""
         return self.call("GET", "/tokens")
 
-    def pick(self, project, kind, state):
-        """Send the person to Loft to choose files from the project. You never
-        browse their project: you get exactly what they pick, for a day.
-        Returns the address to send their browser to."""
+    def pick(self, project, kind, state, multiple=False):
+        """Send the person to Loft to choose files from the project (several
+        with multiple=True). You never browse their project: you get exactly
+        what they pick, for a day. Returns the address to send their browser to."""
         return self.call("POST", "/tokens/picks", json={
-            "project": project, "kind": kind, "state": state, "multiple": False,
+            "project": project, "kind": kind, "state": state, "multiple": bool(multiple),
             "return_to": PICKED_URI})["url"]
 
     def picked(self, pick):
@@ -136,7 +147,8 @@ class Loft:
 
     def deliver(self, hold, paths, note="", inputs=()):
         """The run's results, all in one call, into the studio's project.
-        `inputs`: the picked files they were made from, so Loft keeps the lineage."""
+        `paths`: file paths, or (name, bytes) pairs. `inputs`: the picked files
+        they were made from, so Loft keeps the lineage."""
         return self.call("POST", "/tokens/holds/%s/files" % hold, files=paths,
                          data={"note": note, "inputs": list(inputs)})
 
@@ -153,3 +165,24 @@ class Loft:
                              json={"description": description})
         except Exception:
             return None     # an unreleased hold is released by Loft after 24 hours
+
+    def result_url(self, project, asset_code):
+        """The page in Loft where a delivered result is: link the person there."""
+        return "%s/%s/asset/%s" % (self.me["api_base"][:-len("/api/v1")], project, asset_code)
+
+    def run(self, project, tokens, description, work, run_id=None):
+        """The whole run in one call: reserve, work, deliver, charge, and
+        release if anything fails. `work()` returns {"files": [...], "note":
+        "...", "inputs": [picked codes], "tokens": what it actually cost, if
+        less than reserved}. Returns {hold, charged, saved, link}; raises
+        LoftRefused (show its message) if Loft said no before any work."""
+        hold = self.reserve(project, tokens, run_id or "run-" + secrets.token_hex(6), description)
+        try:
+            result = work()
+            saved = self.deliver(hold, result["files"], result.get("note", ""), result.get("inputs") or ())
+            charged = self.charge(hold, result.get("tokens", tokens), description)
+        except Exception:
+            self.release(hold, "Run failed")
+            raise
+        return {"hold": hold, "charged": charged["charged"], "saved": saved,
+                "link": self.result_url(project, saved["asset_code"])}
